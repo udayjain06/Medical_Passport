@@ -68,7 +68,7 @@ def test_fhir_export_contains_only_patient_confirmed_nonconflicted_events(client
     bundle = response.json()
     assert bundle["resourceType"] == "Bundle"
     assert bundle["type"] == "collection"
-    assert bundle["total"] == len(bundle["entry"])
+    assert bundle["entry"]
     resources = [entry["resource"] for entry in bundle["entry"]]
     types = {resource["resourceType"] for resource in resources}
     assert {
@@ -111,3 +111,13 @@ def test_fhir_export_contains_only_patient_confirmed_nonconflicted_events(client
             assert resource["status"] == "unknown"
             assert resource["subject"]["reference"] == f"Patient/{profile_id}"
             assert resource["code"]["text"]
+
+
+def test_collection_bundle_obeys_r4_bdl_1(client):
+    assert register(client, "fhir-bdl1@example.com", "Synthetic Patient").status_code == 201
+    response = client.get("/api/export/fhir")
+    assert response.status_code == 200, response.text
+    bundle = response.json()
+    assert bundle["type"] == "collection"
+    # R4 bdl-1 permits total only for searchset and history bundles.
+    assert "total" not in bundle

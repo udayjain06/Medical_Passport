@@ -26,6 +26,6 @@ The dashboard includes a four-step first-run checklist for profile details, uplo
 
 ## Local presentation demo
 
-The local demo is implemented and verified. It uses the existing services and a reserved, pre-seeded fictional patient; login sets the standard HttpOnly cookie. Five private synthetic PDF fixtures, patient-reported details, a dependent, source-linked timeline facts, pending simulated extraction, consent/audit entries, and an active emergency share are created idempotently. Profile updates, uploads/previews, candidate review, timeline persistence, QR creation/public access/revocation, family switching, privacy history, FHIR download, and English/Hindi preference use the existing APIs. No external email or AI credentials are required. See `docs/DEMO_IMPLEMENTATION_REPORT.md` for exact checks, data-preservation evidence, and remaining limits.
+Explore Demo uses the frontend-only `/demo` presentation. Its sample data is fictional and its changes last until the page is reloaded. It does not require the previous backend seed or startup script.
 
-The demo is a local presentation aid, not a clinical dataset or production authentication mode. Live OCR success on the generated demo PDFs, phone scanning over a real LAN, physical-device accessibility, and live ABHA/ABDM exchange were not verified in this run. The external ABDM sandbox workflow remains blocked pending official access and credentials.
+The backend demo artifacts remain available for the previous workflow. Live ABHA/ABDM exchange and physical-device testing remain open.

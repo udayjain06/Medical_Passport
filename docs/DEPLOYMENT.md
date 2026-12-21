@@ -114,3 +114,9 @@ Human owners must complete legal/privacy review of the placeholder notices, clin
 5. Assess which accounts and data may be affected with the authorized privacy/security owner. Follow applicable legal and contractual notification requirements after review.
 6. Restore only from a verified backup into a controlled environment; test the recovery path before returning service.
 7. Document actions, approvals, scope, user impact, and follow-up fixes without including patient data or secrets.
+
+## Frontend image builds
+
+The frontend Docker build emits Next.js standalone output and copies the generated server, static assets, and public files into the runtime image. Compose sets the build argument `API_ORIGIN` to `http://api:8010`.
+
+Next.js records the API rewrite destination during the build. For another deployment, build the frontend image with the `API_ORIGIN` argument for that environment. Changing the runtime environment alone does not update an existing build.

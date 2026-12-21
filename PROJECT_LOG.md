@@ -1,5 +1,12 @@
 # Project Log
 
+## 2026-12-21 — Required profile answers and FHIR collection
+
+- Require a blood group, an allergy answer, and at least one emergency contact on profile saves and dependent creation. Existing incomplete profiles remain readable and are prompted for completion.
+- Support an explicit unknown blood group and allergy answers of “No known allergies” or “Not sure”. Leave unrecorded values unaltered.
+- Omit `total` from FHIR collection Bundles and cover R4 bdl-1 with a regression test.
+- Verification used synthetic data. The selected profile and FHIR tests passed, as did Ruff and the SQLite migration checks.
+
 ## 2026-11-22 — Integrated synthetic presentation demo
 
 - **Implemented:** Added a development-only one-click demo login for the reserved fictional patient; signup, login, and landing CTAs; a persistent synthetic-data banner; a profile marker migration; idempotent five-PDF seeding through private storage; a dependent profile; source-linked patient-reported and confirmed facts; pending demo extraction; an honest known-fixture OCR fallback label; and a synthetic warning on public emergency pages. Added a Windows startup script that uses the configured database/API origin and refuses to stop unverified listeners. Updated the README, architecture, roadmap, and demo report.
@@ -269,3 +276,13 @@
 
 - **Integration:** Merged the nine local completion commits with the nine commits that had independently reached `origin/main`. Kept the remote implementation for overlapping feature work, retained the local history as the other merge parent, and carried forward generated-directory ignores plus fixes that make production-hardening tests independent of local `.env` and UTC timezone.
 - **Verification:** Backend `pytest -q` — **85 passed**, one Starlette/httpx deprecation warning; Ruff format/check passed; isolated SQLite migration upgrade and `alembic check` passed. Frontend `npm ci`, TypeScript, ESLint, webpack production build, and Chromium E2E passed (**1 passed**, full account flow). Docker services and ABDM sandbox credentials were unavailable; no live ABDM integration was attempted.
+
+## 2026-12-21 — Document and profile workflow improvements
+
+- Read embedded PDF text per page and fall back to local OCR for sparse pages. Updated date, laboratory, clinician, and name matching rules using synthetic fixtures.
+- Added extraction draft saving, review prompts, and confirmation of all pending suggestions before timeline creation. Corrected AI processing metadata and the reprocessing message.
+- Added document category and date controls, downloads, and support for all five profile contacts. Added timeline loading and save states, clearer source details, and dashboard summaries.
+- Documented the frontend-only demo, added product diagrams and a user guide, generated the product API catalog, and added PWA icons. Added an optional HL7 R4 schema test.
+- Verification passed for 24 focused backend tests, including the official R4 JSON schema check. Ruff, frontend type checking, and the production build passed. ESLint reported one existing unused-variable warning.
+- A new Playwright workflow test was added. The environment blocked starting the isolated frontend server, so that test was not run. The previous seeded demo artifacts remain in place for historical use.
+- Added Hindi labels for profile, document, and dashboard screens. The Docker frontend build now uses standalone output with the API origin supplied at build time. Standalone output was verified locally; Docker was unavailable.

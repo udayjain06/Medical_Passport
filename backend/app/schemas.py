@@ -7,7 +7,7 @@ from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator, model_validator
 
-BloodGroup = Literal["A+", "A-", "B+", "B-", "AB+", "AB-", "O+", "O-"]
+BloodGroup = Literal["A+", "A-", "B+", "B-", "AB+", "AB-", "O+", "O-", "Unknown"]
 PHONE_PATTERN = re.compile(r"^[+()\-\s0-9]{7,32}$")
 
 
@@ -71,15 +71,15 @@ class EmergencyContactInput(BaseModel):
 
     @field_validator("phone_number")
     @classmethod
-    def validate_phone(cls, value: str) -> str:
-        if not PHONE_PATTERN.fullmatch(value):
+    def validate_phone(cls, value: str | None) -> str:
+        if value is None or not PHONE_PATTERN.fullmatch(value):
             raise ValueError("Use digits, spaces, +, parentheses, or hyphens for the phone number")
         return value
 
     @field_validator("full_name")
     @classmethod
-    def require_contact_name(cls, value: str) -> str:
-        if not value.strip():
+    def require_contact_name(cls, value: str | None) -> str:
+        if not value or not value.strip():
             raise ValueError("Enter the contact's name")
         return value.strip()
 
@@ -96,12 +96,12 @@ class EmergencyContactRead(BaseModel):
 class PatientProfileWrite(BaseModel):
     full_name: str = Field(min_length=1, max_length=120)
     date_of_birth: date | None = None
-    blood_group: BloodGroup | None = None
+    blood_group: BloodGroup
     phone_number: str | None = Field(default=None, max_length=32)
-    known_allergies: str | None = Field(default=None, max_length=4000)
+    known_allergies: str = Field(min_length=1, max_length=4000)
     major_conditions: str | None = Field(default=None, max_length=4000)
     current_medications: str | None = Field(default=None, max_length=4000)
-    emergency_contacts: list[EmergencyContactInput] = Field(default_factory=list, max_length=5)
+    emergency_contacts: list[EmergencyContactInput] = Field(min_length=1, max_length=5)
 
     @field_validator("full_name")
     @classmethod
@@ -123,7 +123,15 @@ class PatientProfileWrite(BaseModel):
             raise ValueError("Use digits, spaces, +, parentheses, or hyphens for the phone number")
         return value
 
-    @field_validator("known_allergies", "major_conditions", "current_medications")
+    @field_validator("known_allergies")
+    @classmethod
+    def require_allergy_answer(cls, value: str) -> str:
+        value = value.strip()
+        if not value or value.casefold() == "not recorded":
+            raise ValueError('Enter allergies, "No known allergies", or "Not sure"')
+        return value
+
+    @field_validator("major_conditions", "current_medications")
     @classmethod
     def normalize_blank_notes(cls, value: str | None) -> str | None:
         if value is None:
@@ -153,3 +161,11 @@ class PatientProfileRead(BaseModel):
     verification_status: Literal["patient_reported"] = "patient_reported"
     created_at: datetime
     updated_at: datetime
+
+    @field_validator("blood_group", mode="before")
+    @classmethod
+    def read_legacy_blood_group(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        value = value.strip()
+        return "Unknown" if value.casefold() == "unknown" else value or None

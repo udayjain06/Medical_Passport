@@ -7,6 +7,7 @@ accepts it. Rules only copy what is written on the document; nothing is inferred
 from __future__ import annotations
 
 import re
+import unicodedata
 from datetime import date
 
 MONTHS = {
@@ -56,7 +57,7 @@ _LABELLED = {
     ),
 }
 _NEGATIVE_ALLERGY = re.compile(r"^\s*(nil|none|nka|nkda|no known.*|not known|n/a|-)\s*\.?$", re.I)
-_DOCTOR = re.compile(r"\b(Dr\.?\s+[A-Z][A-Za-z.]*(?:\s+[A-Z][A-Za-z.]*){0,3})")
+_DOCTOR = re.compile(r"\b(Dr\.?\s*[A-Z][A-Za-z.]*(?:\s+[A-Z][A-Za-z.]*){0,3})")
 _HOSPITAL = re.compile(
     r"\b(hospital|clinic|nursing home|diagnostics?|laborator(?:y|ies)|pathlab|"
     r"medical cent(?:re|er)|healthcare|health care|polyclinic|institute of)\b",
@@ -81,8 +82,8 @@ _FREQ = re.compile(
 )
 _DURATION = re.compile(r"\b(?:x|for)?\s*\d+\s*(?:days?|weeks?|months?|d|wk)\b", re.I)
 _LAB = re.compile(
-    r"^\s*(?P<test>[A-Za-z][A-Za-z0-9 ()/%\-]{1,40}?)\s*[:\-]?\s+"
-    r"(?P<value>\d+(?:\.\d+)?)\s*(?P<unit>[A-Za-zµ%/][A-Za-z0-9µ%/^.\-]{0,14})?\s*"
+    r"^\s*(?P<test>[A-Za-z][A-Za-z0-9 ()/%\-]{1,40}?)\s*(?::\s*|\s+)"
+    r"(?P<value>\d+(?:\.\d+)?)\s*(?P<unit>10\^\d+/[A-Za-z]+|[A-Za-zµ%/][A-Za-z0-9µ%/^.\-]{0,14})?\s*"
     r"(?P<range>\d+(?:\.\d+)?\s*[-–]\s*\d+(?:\.\d+)?)?\s*(?P<flag>\b(?:H|L|High|Low|Abnormal)\b)?\s*$"
 )
 _KNOWN_TESTS = (
@@ -246,7 +247,10 @@ def extract_structured(pages: list[dict]) -> list[dict]:
                             )
                         )
                         break
-                continue
+                else:
+                    when = None
+                if when is not None:
+                    continue
             if _HOSPITAL.search(line) and not line[:1].isdigit() and len(line) <= 90:
                 add(_candidate("hospital_name", line, number, conf, line, weight=0.7))
                 continue
@@ -306,13 +310,36 @@ def extract_structured(pages: list[dict]) -> list[dict]:
 
 
 def names_match(a: str, b: str) -> bool:
-    """Loose token-overlap check used to warn when a document names a different person."""
+    """Compare full names conservatively, including Unicode names."""
 
-    def tokens(value: str) -> set[str]:
-        cleaned = re.sub(r"\b(mr|mrs|ms|miss|master|baby|shri|smt|dr)\b\.?", "", value.lower())
-        return {t for t in re.findall(r"[a-z]{2,}", cleaned)}
+    def tokens(value: str) -> list[str]:
+        value = unicodedata.normalize("NFKC", value).casefold()
+        words, current = [], ""
+        for char in value:
+            if unicodedata.category(char)[0] in {"L", "M"}:
+                current += char
+            elif current:
+                words.append(current)
+                current = ""
+        if current:
+            words.append(current)
+        while words and words[0] in {
+            "mr",
+            "mrs",
+            "ms",
+            "miss",
+            "master",
+            "baby",
+            "shri",
+            "smt",
+            "dr",
+        }:
+            words.pop(0)
+        return words
 
     left, right = tokens(a), tokens(b)
     if not left or not right:
+        return False
+    if left == right:
         return True
-    return len(left & right) / min(len(left), len(right)) >= 0.5
+    return len(left) >= 2 and len(right) >= 2 and left[0] == right[0] and left[-1] == right[-1]

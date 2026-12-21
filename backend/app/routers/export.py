@@ -171,7 +171,6 @@ def build_bundle(profile: PatientProfile, events: list[TimelineEvent]) -> dict:
         "resourceType": "Bundle",
         "type": "collection",
         "timestamp": datetime.now(UTC).isoformat(),
-        "total": len(entries),
         "entry": entries,
     }
 

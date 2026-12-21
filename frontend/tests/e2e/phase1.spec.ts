@@ -261,6 +261,9 @@ test("registration, protected profile, persistence, logout, and login", async ({
     hasText: /Diagnosis|Condition|Allergy|Medication|Procedure|Lab result|Admission date|Discharge date|Follow-up date|Unstructured text/,
   }).first();
   await timelineCandidate.getByRole("button", { name: "Accept", exact: true }).click();
+  while (await page.locator(".candidate-pending").count()) {
+    await page.locator(".candidate-pending").first().getByRole("button", { name: "Reject", exact: true }).click();
+  }
   await page.getByRole("button", { name: /Add 1 accepted/ }).click();
   await expect(page.getByRole("status").filter({ hasText: "added to your" })).toBeVisible();
   await page.getByRole("button", { name: "Close" }).click();

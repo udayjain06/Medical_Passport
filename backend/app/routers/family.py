@@ -10,13 +10,20 @@ from sqlalchemy.orm import Session
 
 from app.database import get_db
 from app.dependencies import get_current_user, require_verified_email
-from app.models import AuditEvent, EmergencyShare, PatientProfile, ProfileAccess, User
+from app.models import (
+    AuditEvent,
+    EmergencyContact,
+    EmergencyShare,
+    PatientProfile,
+    ProfileAccess,
+    User,
+)
+from app.schemas import PatientProfileWrite
 
 router = APIRouter(prefix="/api/profiles", tags=["family profiles"])
 
 
-class DependentCreate(BaseModel):
-    full_name: str = Field(min_length=1, max_length=120)
+class DependentCreate(PatientProfileWrite):
     relationship_label: str = Field(min_length=1, max_length=60)
     authority_confirmed: bool
 
@@ -72,8 +79,17 @@ def create_dependent(
     profile = PatientProfile(
         user_id=user.id,
         full_name=payload.full_name.strip(),
+        date_of_birth=payload.date_of_birth,
+        blood_group=payload.blood_group,
+        phone_number=payload.phone_number,
+        known_allergies=payload.known_allergies,
+        major_conditions=payload.major_conditions,
+        current_medications=payload.current_medications,
         is_primary=False,
         relationship_label=payload.relationship_label.strip(),
+    )
+    profile.emergency_contacts.extend(
+        EmergencyContact(**contact.model_dump()) for contact in payload.emergency_contacts
     )
     db.add(profile)
     db.flush()

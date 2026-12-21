@@ -5,11 +5,12 @@ import { useCallback, useEffect, useRef, type PointerEvent, type ReactNode } fro
 type DocumentSheetProps = {
   children: ReactNode;
   onDismiss: () => void;
+  canDismiss?: () => boolean;
 };
 
 const RESPONSE_SECONDS = 0.34;
 
-export function DocumentSheet({ children, onDismiss }: DocumentSheetProps) {
+export function DocumentSheet({ children, onDismiss, canDismiss }: DocumentSheetProps) {
   const backdropRef = useRef<HTMLDivElement>(null);
   const sheetRef = useRef<HTMLElement>(null);
   const offsetRef = useRef(0);
@@ -19,6 +20,7 @@ export function DocumentSheet({ children, onDismiss }: DocumentSheetProps) {
   const dismissActionRef = useRef<() => void>(() => undefined);
   const springActionRef = useRef<(target: number, damping: number, velocity: number, dismissAfter?: boolean) => void>(() => undefined);
   const dismissRef = useRef(onDismiss);
+  const canDismissRef = useRef(canDismiss);
   const dragRef = useRef({
     pointerId: -1,
     startY: 0,
@@ -76,6 +78,10 @@ export function DocumentSheet({ children, onDismiss }: DocumentSheetProps) {
 
   const requestDismiss = useCallback(() => {
     if (dismissingRef.current) return;
+    if (canDismissRef.current && !canDismissRef.current()) {
+      springActionRef.current(0, 1, 0);
+      return;
+    }
     dismissingRef.current = true;
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
       if (sheetRef.current) sheetRef.current.style.opacity = "0";
@@ -88,9 +94,10 @@ export function DocumentSheet({ children, onDismiss }: DocumentSheetProps) {
 
   useEffect(() => {
     dismissRef.current = onDismiss;
+    canDismissRef.current = canDismiss;
     dismissActionRef.current = requestDismiss;
     springActionRef.current = springTo;
-  }, [onDismiss, requestDismiss, springTo]);
+  }, [canDismiss, onDismiss, requestDismiss, springTo]);
 
   useEffect(() => {
     const previousFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
@@ -183,9 +190,8 @@ export function DocumentSheet({ children, onDismiss }: DocumentSheetProps) {
     }
     const shouldDismiss = offsetRef.current > 120 || drag.pointerVelocity > 720;
     if (shouldDismiss) {
-      const exitDistance = Math.max(window.innerHeight, 600);
-      const carryVelocity = Math.max(drag.pointerVelocity, 0);
-      springActionRef.current(exitDistance, 0.8, carryVelocity, true);
+      velocityRef.current = Math.max(drag.pointerVelocity, 0);
+      requestDismiss();
     } else {
       springActionRef.current(0, 1, drag.pointerVelocity);
     }

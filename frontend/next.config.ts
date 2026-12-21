@@ -18,6 +18,7 @@ const contentSecurityPolicy = [
 
 const nextConfig: NextConfig = {
   /* config options here */
+  output: process.env.NEXT_STANDALONE === "true" ? "standalone" : undefined,
   distDir: process.env.NEXT_BUILD_DIR ?? ".next",
   experimental: {
     cpus: 1,

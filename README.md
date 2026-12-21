@@ -66,19 +66,11 @@ Email verification uses signed one-time links that expire after 24 hours; passwo
 
 ## Run the synthetic demo
 
-From the repository root, run:
+Explore Demo opens `/demo`, a frontend-only presentation with fictional profiles, sample documents, timeline examples, and a simulated emergency card. Changes live in the page state and reset on reload. The demo requires no backend seed or demo account.
 
-```powershell
-.\scripts\start-demo.ps1
-```
+From `frontend/`, run `npm run dev`, open the local URL printed by Next.js, and choose **Explore Demo**. The normal application still requires the backend described above.
 
-This uses the existing local database and storage, applies pending Alembic migrations, adds only missing records for the reserved fictional account, and starts or reuses the configured API and Next.js development server. It never resets the database or replaces an existing record. The backend must already be configured for `APP_ENV=development`; production startup rejects `DEMO_MODE=true`. `.env.demo.example` documents the demo-only flags. Keep your existing `backend/.env` and `frontend/.env.local` settings.
-
-Open the printed application URL and choose **Explore Demo**. The synthetic account is `demo@medicalpassport.local`; no password or external email/AI credentials are needed. It uses the normal FastAPI cookie session and existing APIs. Its persistent banner and document review identify synthetic information and deterministic fallback extraction. The demo's one-click sign-in is disabled in production and never accepts an account identifier from the browser.
-
-If the configured API port is already occupied by a process the script cannot verify, it leaves that process running. Set `API_ORIGIN` to an available local origin before starting, for example `$env:API_ORIGIN='http://127.0.0.1:8011'`. If port 3000 is occupied by an unverified process, use `-WebPort 3001`. For phone scanning on a trusted local Wi-Fi network, use `-LanHost <this-computer's-LAN-IP>` and allow the selected web port through Windows Firewall. Do not expose the development server to an untrusted network. The QR points to `PUBLIC_APP_URL`; in LAN mode the script sets it to the chosen host for the server process.
-
-The demo's sample patient, family member, reports, timeline, and contact details are fictional and **not for clinical use**. The known-fixture fallback copies fixture text into pending review candidates; it does not call an external AI provider or confirm facts automatically. ABHA/ABDM remains honestly unavailable without official sandbox access and credentials.
+The older `scripts/start-demo.ps1` and backend demo seed remain in the repository for the previous local demonstration. The current Explore Demo entry point does not use them. All sample information is fictional and is not for clinical use.
 
 ### PostgreSQL
 
@@ -134,6 +126,10 @@ The Phase 1 profile is patient-entered and is always labelled as patient-reporte
 - [Product specification](docs/PRODUCT_SPEC.md)
 - [Architecture](docs/ARCHITECTURE.md)
 - [Data model](docs/DATA_MODEL.md)
+- [User guide](docs/USER_GUIDE.md)
+- [Product diagrams](docs/PRODUCT_FLOWS.md)
+- [Product API catalog](docs/API_CATALOG.md)
+- [FHIR schema validation](docs/FHIR_VALIDATION.md)
 - [Security and privacy](docs/SECURITY_PRIVACY.md)
 - [Roadmap](docs/ROADMAP.md)
 - [Architecture decisions](docs/DECISIONS.md)

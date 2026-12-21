@@ -33,11 +33,13 @@ function Section({ title, hi, tone, children }: { title: string; hi: string; ton
 
 function Facts({ typed, docs, dated }: { typed?: string | null; docs?: DocFact[]; dated?: boolean }) {
   const { language, t } = useLanguage();
-  if (!typed && !docs?.length) return <p className="emergency-empty">{t("notRecorded")}</p>;
+  const value = typed?.trim();
+  const recordedDocs = docs?.filter((item) => item.text.trim()) ?? [];
+  if (!value && !recordedDocs.length) return <p className="emergency-empty">{t("notRecorded")}</p>;
   return (
     <>
-      {typed && <p className="emergency-value">{typed}</p>}
-      {docs?.map((d, i) => (
+      {value && <p className="emergency-value">{value}</p>}
+      {recordedDocs.map((d, i) => (
         <p className="emergency-value" key={i}>
           {d.text}
           <small>
@@ -109,7 +111,7 @@ export default function PublicEmergency() {
       <h1>{data.full_name ?? "Emergency medical information"}</h1>
       {has("blood_group") && (
         <Section title="Blood group" hi="रक्त समूह">
-          <p className="emergency-big">{data.blood_group || t("notRecorded")}</p>
+          <p className="emergency-big">{data.blood_group?.trim() || t("notRecorded")}</p>
         </Section>
       )}
       {(has("known_allergies") || has("document_allergies")) && (
