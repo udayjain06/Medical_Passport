@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import os
 import secrets
 from pathlib import Path
 from typing import Literal
@@ -10,6 +11,25 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 BACKEND_DIR = Path(__file__).resolve().parents[1]
 
 
+def _default_app_env() -> Literal["development", "test", "production"]:
+    if os.environ.get("VERCEL_ENV") in {"preview", "production"}:
+        return "production"
+    return "development"
+
+
+def _default_document_storage_backend() -> Literal["filesystem", "vercel_blob"]:
+    if os.environ.get("VERCEL_ENV") in {"preview", "production"}:
+        return "vercel_blob"
+    return "filesystem"
+
+
+def _default_document_max_size_bytes() -> int:
+    if os.environ.get("VERCEL_ENV") in {"preview", "production"}:
+        # Vercel's standard request body limit is 4.5 MB including multipart overhead.
+        return 4 * 1024 * 1024
+    return 10 * 1024 * 1024
+
+
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(
         env_file=BACKEND_DIR / ".env",
@@ -17,7 +37,13 @@ class Settings(BaseSettings):
         extra="ignore",
     )
 
-    app_env: Literal["development", "test", "production"] = "development"
+    app_env: Literal["development", "test", "production"] = Field(default_factory=_default_app_env)
+    vercel_env: Literal["development", "preview", "production"] | None = Field(
+        default=None, exclude=True
+    )
+    vercel_blob_store_id: str | None = Field(
+        default=None, validation_alias="BLOB_STORE_ID", exclude=True
+    )
     demo_mode: bool = False
     secret_key: str = "GENERATE_A_UNIQUE_SECRET_WITH_THE_COMMAND_ABOVE"
     database_url: str = "sqlite:///./medical_passport.db"
@@ -36,7 +62,14 @@ class Settings(BaseSettings):
     document_process_rate_limit_window_seconds: int = Field(default=600, ge=1, le=86400)
     redis_url: str | None = None
     document_storage_path: Path = BACKEND_DIR / "private_uploads"
-    document_max_size_bytes: int = Field(default=10 * 1024 * 1024, ge=1024, le=100 * 1024 * 1024)
+    document_storage_backend: Literal["filesystem", "vercel_blob"] = Field(
+        default_factory=_default_document_storage_backend
+    )
+    document_max_size_bytes: int = Field(
+        default_factory=_default_document_max_size_bytes,
+        ge=1024,
+        le=100 * 1024 * 1024,
+    )
     request_max_size_bytes: int = Field(default=12 * 1024 * 1024, ge=1024, le=100 * 1024 * 1024)
     malware_scan: Literal["off", "clamav"] = "off"
     clamav_host: str = "127.0.0.1"
@@ -68,6 +101,15 @@ class Settings(BaseSettings):
     @model_validator(mode="after")
     def validate_production_security(self) -> Settings:
         placeholder = "GENERATE_A_UNIQUE_SECRET_WITH_THE_COMMAND_ABOVE"
+        if self.vercel_env in {"preview", "production"}:
+            if self.app_env != "production":
+                raise ValueError("APP_ENV must be production on Vercel Preview and Production")
+            if self.document_storage_backend != "vercel_blob":
+                raise ValueError("DOCUMENT_STORAGE_BACKEND=vercel_blob is required on Vercel")
+            if not self.vercel_blob_store_id:
+                raise ValueError("BLOB_STORE_ID must be set for Vercel private document storage")
+            if self.document_max_size_bytes > 4 * 1024 * 1024:
+                raise ValueError("DOCUMENT_MAX_SIZE_BYTES must not exceed 4 MiB on Vercel")
         if self.app_env == "production":
             if self.demo_mode:
                 raise ValueError("DEMO_MODE must be false in production")

@@ -11,7 +11,7 @@ export async function requireSession(): Promise<SessionUser> {
   const session = (await cookies()).get("mp_session")?.value;
   if (!session) redirect("/login");
 
-  const apiOrigin = process.env.API_ORIGIN ?? "http://127.0.0.1:8010";
+  const apiOrigin = process.env.BACKEND_URL ?? process.env.API_ORIGIN ?? "http://127.0.0.1:8010";
   let response: Response;
   try {
     response = await fetch(`${apiOrigin}/api/auth/me`, {

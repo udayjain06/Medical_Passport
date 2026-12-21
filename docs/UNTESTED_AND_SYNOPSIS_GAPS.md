@@ -6,7 +6,7 @@
 
 | Item | Current evidence | Work remaining |
 |---|---|---|
-| Full backend suite | Latest `python -m pytest -q -p no:cacheprovider` reported **135 passed, 1 skipped, 1 warning**. | The earlier four fixture failures are fixed. The viewer test sends a complete profile and still expects 403. |
+| Full backend suite | Latest local `python -m pytest -q` reported **138 passed, 1 skipped**. | The optional FHIR R4 schema test skipped because `FHIR_R4_SCHEMA` was not set. |
 | FHIR R4 JSON schema | `backend/tests/test_fhir_r4_schema.py:14–18` skipped because `FHIR_R4_SCHEMA` was not set. | Supply the downloaded HL7 R4 schema path and rerun the schema test. Do not present the focused bdl-1 test as a full schema validation. |
 | Docker Compose and PostgreSQL | Docker CLI unavailable on this workstation. | Run `docker compose config`, build/start the stack on a Docker-enabled host, run migrations against PostgreSQL, and check service health and shutdown/restart behavior. |
 
@@ -18,6 +18,7 @@
 - **Document encryption in browser run:** encryption and key rotation have backend test coverage. The final browser journey did not configure a Fernet key, so that upload does not demonstrate encryption at rest. Legacy plaintext blobs remain readable by design.
 - **External AI:** consent, redaction, and fallback are covered with synthetic provider stubs. No real AI endpoint or secret was configured or called.
 - **Production hosting:** no deployed environment, TLS/proxy chain, secrets manager, backup/restore rehearsal, alerting, or incident exercise was verified.
+- **Vercel backend:** root Services routing and private Blob storage are implemented and synthetically tested, but the Vercel project still builds only the frontend. The Vercel dashboard and required database, Redis, ClamAV, email, Blob, and secret settings are not configured. The hosted upload cap is 4 MiB to fit Vercel's standard 4.5 MB request limit; larger direct-to-Blob uploads are not implemented.
 - **GitHub Actions:** the workflow file exists, but the latest local checks do not prove a hosted workflow ran successfully.
 - **Physical devices and printing:** Playwright used desktop Chromium. Native mobile browsers, screen readers, physical QR scanners, and printed wallet-card output were not tested.
 - **Clinical and privacy review:** no clinician, legal adviser, institutional privacy officer, or independent security tester approved the project.
@@ -33,10 +34,11 @@
 7. **ABHA/ABDM:** connection is intentionally disabled. The status endpoint does not fake a successful link. No live linking or sandbox call was attempted.
 8. **Schedule:** the synopsis Gantt chart is a 12-week plan, not a verified record of actual phase dates. The report does not invent dates.
 9. **Related work:** the synopsis names ecosystem and product context. No independent competitive benchmark or clinical comparison was conducted for this report.
-10. **Project success criterion:** the synopsis expects the test suite to pass. The latest backend suite has four fixture failures, so that criterion is not currently met.
+10. **Project success criterion:** the local full backend suite now passes; the optional FHIR schema test remains skipped without its schema file.
+11. **Hosted uploads:** Vercel's default 4.5 MB request limit caps this deployment's upload size at 4 MiB. The full local 10 MiB limit is not available through the current hosted upload path.
 
 ## What the latest browser run did verify
 
 The five passing Playwright tests ran locally with Python 3.11.18, a synthetic SQLite database, and no live provider credentials. They exercised the UI/API journey for signup and test-hook verification, required profile answers, an image upload and local extraction review, timeline creation, QR selection and public emergency views in English/Hindi, print layout, family profile creation and role paths, JSON/FHIR downloads, and account deletion. Screenshots in `presentation-assets/` came from this run, including a fresh account before profile completion.
 
-The browser test does not replace the failing backend tests or prove the unavailable live integrations above.
+The browser test does not prove the unavailable live integrations above or a configured Vercel Services deployment.

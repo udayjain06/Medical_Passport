@@ -19,6 +19,10 @@ const hindiCategories: Record<string, string> = {
 export default function DocumentsPage() {
   const { language } = useLanguage();
   const local = (en: string, hi: string) => language === "hi" ? hi : en;
+  const configuredUploadLimit = Number(process.env.NEXT_PUBLIC_DOCUMENT_MAX_SIZE_MB);
+  const uploadLimitMb = Number.isInteger(configuredUploadLimit) && configuredUploadLimit > 0
+    ? configuredUploadLimit
+    : 10;
   const categoryLabel = (value: string) => language === "hi" ? hindiCategories[value] ?? value : value;
   const [docs, setDocs] = useState<Document[]>([]);
   const [search, setSearch] = useState("");
@@ -166,7 +170,7 @@ export default function DocumentsPage() {
     <header className="page-heading"><p className="eyebrow">{local("Your private records", "आपके निजी रिकॉर्ड")}</p><h1>{local("Medical document vault", "चिकित्सा दस्तावेज़ संग्रह")}</h1><p>{local("Keep prescriptions, reports, and summaries together. Files are private to your account.", "नुस्खे, रिपोर्ट और सारांश एक जगह रखें। फ़ाइलें आपके खाते में रहती हैं।")}</p></header>
     {error && <p className="form-error" role="alert">{error} <button type="button" className="text-button" onClick={() => void load()}>Retry</button></p>}
     {canEdit ? <section className="vault-upload" onDragOver={e => e.preventDefault()} onDrop={e => { e.preventDefault(); upload(e.dataTransfer.files[0]); }}>
-      <span className="upload-icon" aria-hidden="true">↥</span><h2>{local("Add a document", "दस्तावेज़ जोड़ें")}</h2><p>{local("PDF, JPG, or PNG · up to 10 MB", "PDF, JPG या PNG · अधिकतम 10 MB")}</p>
+      <span className="upload-icon" aria-hidden="true">↥</span><h2>{local("Add a document", "दस्तावेज़ जोड़ें")}</h2><p>{local(`PDF, JPG, or PNG · up to ${uploadLimitMb} MB`, `PDF, JPG या PNG · अधिकतम ${uploadLimitMb} MB`)}</p>
       <div className="form-row">
         <div className="field"><label htmlFor="upload-category">{local("Category", "श्रेणी")}</label><select id="upload-category" value={uploadCategory} onChange={e => setUploadCategory(e.target.value)}>{categories.map(item => <option key={item} value={item}>{categoryLabel(item)}</option>)}</select></div>
         <div className="field"><label htmlFor="upload-date">{local("Document date (optional)", "दस्तावेज़ की तारीख (वैकल्पिक)")}</label><input id="upload-date" type="date" value={uploadDate} onChange={e => setUploadDate(e.target.value)}/></div>

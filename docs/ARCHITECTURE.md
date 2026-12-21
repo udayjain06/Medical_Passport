@@ -21,6 +21,8 @@ Browser
 
 The frontend does not hold session tokens in JavaScript. FastAPI validates every protected request and resolves the active patient profile through account ownership or an explicit access grant. Document visibility is profile-scoped, while write operations additionally check role permissions. Archived profiles cannot be selected. Alembic owns schema changes; the application does not create production tables at startup. `/api/health/live` reports process health and `/api/health/ready` checks database connectivity.
 
+Vercel uses the repository-root `vercel.json` to deploy the frontend and FastAPI backend as services in one project. `/api/*`, `/healthz`, and `/readyz` route to FastAPI. The service binding provides `BACKEND_URL` for server-side frontend checks. Vercel Preview and Production default to production validation and require PostgreSQL, Redis, ClamAV, real email delivery, Fernet keys, and a connected private Blob store before the API can start. This wiring is checked locally; it is not yet configured or live-verified in the Vercel dashboard.
+
 Profile saves and dependent creation require a blood group, an allergy answer, and at least one emergency contact. The profile form and dashboard use the same completion rule. Existing incomplete profiles remain readable. FHIR exports use collection Bundles without `total` under R4 bdl-1.
 
 After a dependent is created, the family page signals the profile switcher to reload the available profile list. The selected profile stays in session storage and the current route reloads after a selection so profile-scoped data is fetched again.
@@ -42,7 +44,7 @@ PDF processing reads embedded text with pypdfium2 on each page and uses local OC
 - `backend/app/crypto_storage.py`, `encrypted_types.py`, and `rotate_keys.py`: versioned Fernet storage and managed key rotation for document bytes, OCR text, and extraction candidates.
 - `backend/app/models.py`: UUID-backed account, patient profile, emergency contact, and audit entities.
 - `backend/app/routers/`: health, auth, and profile APIs.
-- `backend/app/document_storage.py`: private filesystem adapter with profile-scoped directories, generated storage names, and optional Fernet encryption at rest; legacy plaintext blobs remain readable.
+- `backend/app/document_storage.py`: profile-scoped filesystem storage for local use and private Vercel Blob storage for Vercel; both support Fernet encryption at rest and retain legacy plaintext read support.
 - `backend/app/routers/documents.py`: authenticated upload, list/search/filter, details, content retrieval, metadata updates and deletion.
 - `backend/app/extraction.py`, `structured_extraction.py`, and `medical_ai.py`: local OCR plus deterministic rule extraction; an optional compatible AI provider is called only after per-document consent and receives name/number-redacted OCR. Provider outages fall back to rules. Suggestions require item-by-item patient review.
 - `backend/app/profile_access.py`: server-side profile selection and owner/caregiver/editor/viewer authorization.

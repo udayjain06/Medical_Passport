@@ -11,6 +11,7 @@ from fastapi.responses import Response
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
+from starlette.concurrency import run_in_threadpool
 
 from app import document_storage
 from app.config import settings
@@ -132,7 +133,7 @@ async def upload_document(
     doc_id = uuid.uuid4()
     filename = Path(file.filename or "document").name.replace("\x00", "")
     filename = re.sub(r"[^A-Za-z0-9._ ()-]", "_", filename)[:255] or f"document.{fmt}"
-    storage_key = document_storage.save(profile.id, doc_id, data)
+    storage_key = await run_in_threadpool(document_storage.save, profile.id, doc_id, data)
     doc = MedicalDocument(
         id=doc_id,
         profile_id=profile.id,
@@ -157,7 +158,7 @@ async def upload_document(
     try:
         db.commit()
     except Exception:
-        document_storage.delete(profile.id, doc_id)
+        await run_in_threadpool(document_storage.delete, profile.id, doc_id)
         raise
     db.refresh(doc)
     return doc

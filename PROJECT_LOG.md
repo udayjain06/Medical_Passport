@@ -1,5 +1,14 @@
 # Project Log
 
+## 2026-12-21 — Vercel backend wiring and private storage
+
+- Added a repository-root Vercel Services config for Next.js and FastAPI, routing API and health paths to the backend and binding `BACKEND_URL` for server-side session checks. Pinned the Vercel backend runtime to Python 3.12 because the Vercel Python runtime does not support the synopsis's Python 3.11.
+- Added a private Vercel Blob storage adapter that encrypts document bytes before upload and supports reads, key rotation, and deletion. Vercel Preview/Production now default to production security validation and fail closed unless PostgreSQL, Redis, ClamAV, HTTPS, email, Fernet keys, and a connected private Blob store are configured. Async uploads offload the synchronous Blob SDK work to a thread.
+- Kept Vercel uploads within its standard request limit: backend max file size defaults to 4 MiB on Vercel and rejects a larger configured value; the upload form can show the matching non-secret frontend setting.
+- Added synthetic tests for private Blob encryption/rotation/deletion and Vercel fail-closed settings. Updated the deployment guide, architecture, README, and Vercel readiness report.
+- Verification: backend pytest **138 passed, 1 skipped** (optional FHIR R4 schema not configured); Ruff format/check passed; `pip check` passed; Vercel Blob SDK import passed; fresh temporary SQLite `alembic upgrade head` and `alembic check` passed; synthetic local `/healthz` and `/readyz` returned 200; frontend lint, typecheck, and production build passed.
+- Deployment boundary: the production frontend remains reachable, but the production API still returns Vercel 404 because the Vercel project remains configured for `frontend/` only. The repo wiring is not live-tested. A repository-root Services project setup and owner-provided PostgreSQL, Redis, ClamAV, email, private Blob, and production secret settings are still required. No Vercel dashboard setting was changed; no live user/patient data was used.
+
 ## 2026-12-21 — Correct CI profile fixtures
 
 - Updated the emergency profile fixture and dependent profile fixtures with complete synthetic answers required by the API.
