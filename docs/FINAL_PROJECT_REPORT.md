@@ -13,7 +13,7 @@
 
 Medical Passport is a responsive web application for keeping a patient-reported health profile, private medical documents, reviewed timeline entries, family-profile access, and time-limited emergency QR links together. A document can be uploaded, processed with local text extraction/OCR, reviewed item by item, and confirmed into the timeline. A QR link exposes only the fields the owner selected and can be renewed or revoked.
 
-The latest synthetic browser verification completed five Playwright tests against a local app. The complete journey covered signup, test-hook email verification, profile completion, upload and extraction review, timeline, QR/wallet card, English and Hindi public emergency views, family profile creation, export, and account deletion. Frontend lint, TypeScript typecheck, and production build also passed. The current full backend suite reported **131 passed, 4 failed, and 1 skipped**, with one deprecation warning. The four failures use older request data that omits now-required profile answers. They remain failures until those fixtures are updated and the suite is rerun.
+The latest synthetic browser verification completed five Playwright tests against a local app. The complete journey covered signup, test-hook email verification, profile completion, upload and extraction review, timeline, QR/wallet card, English and Hindi public emergency views, family profile creation, export, and account deletion. Frontend lint, TypeScript typecheck, and production build also passed. After updating four older synthetic request fixtures, the latest full backend suite reported **135 passed, 1 skipped**, with one deprecation warning. The skipped test is the optional FHIR schema check because `FHIR_R4_SCHEMA` was unset.
 
 The result is **suitable for a supervised student demonstration with synthetic data, with the backend test failures disclosed**. It is not a production, clinical, legal, or ABDM readiness certification. Docker/PostgreSQL, live email delivery, live ClamAV/Redis, the optional AI provider, and the official FHIR schema check were not exercised in the latest run.
 
@@ -85,7 +85,7 @@ The end-to-end browser criteria passed in the latest run. The synopsis criterion
 
 | Check | Latest recorded result | Boundary |
 |---|---|---|
-| Backend `python -m pytest -q -p no:cacheprovider` | **131 passed, 4 failed, 1 skipped, 1 warning** in 26.66 seconds. | Four failures are stale profile fixtures. The FHIR R4 schema test skipped because `FHIR_R4_SCHEMA` was unset. |
+| Backend `python -m pytest -q -p no:cacheprovider` | **135 passed, 1 skipped, 1 warning** in 64.25 seconds. | The optional FHIR R4 schema test skipped because `FHIR_R4_SCHEMA` was unset. |
 | Ruff | `ruff format --check app tests alembic`: **76 files already formatted**. `ruff check app tests alembic`: **All checks passed**. | Backend checks only. |
 | Frontend lint and typecheck | **Passed**. | Local installed dependencies. |
 | Frontend production build | **Passed**, including 20/20 static-generation steps. | Local Next.js production build; not a Docker image build. |
@@ -95,16 +95,9 @@ The end-to-end browser criteria passed in the latest run. The synopsis criterion
 | Docker Compose/PostgreSQL | **Not run**. | Docker CLI is unavailable on the workstation. |
 | SMTP/Resend, Redis, ClamAV, external AI | **Not tested live**. | Test adapters and failure paths have code/test coverage; this is not a live integration result. |
 
-### Current backend test failures
+### CI fixture correction
 
-The latest run has these four failures:
-
-1. `backend/tests/test_emergency.py:8` — the setup profile PUT at lines 12–23 has no emergency contacts, so the required-profile validation rejects it and the later assertion sees the registration name.
-2. `backend/tests/test_family_access.py:9` — the viewer PUT at lines 39–48 sends only `full_name`, so schema validation returns 422 before the role guard can return the expected 403. Update the request to send a complete valid profile and keep the expected 403.
-3. `backend/tests/test_family_access.py:66` — the dependent-create request at lines 75–82 omits blood group, allergy answer, and emergency contact.
-4. `backend/tests/test_family_access.py:184` — the dependent-create fixture in the archive test also omits the now-required profile answers.
-
-These failures do not justify weakening the API validation or changing the viewer expectation. They require complete synthetic request fixtures, followed by another full run.
+The earlier CI run had four fixture failures because test requests omitted required profile answers. The fixtures in [`test_emergency.py`](../backend/tests/test_emergency.py) and [`test_family_access.py`](../backend/tests/test_family_access.py) now send complete synthetic profile data. The viewer request still expects **403** with a complete valid body. The full backend suite then passed 135 tests, with the optional FHIR schema check skipped.
 
 ## Requirement status table
 
@@ -120,7 +113,7 @@ Status reflects the latest run and source/test evidence, not comments or filenam
 | F | Dated, filterable, editable, source-linked timeline | **DONE** | [`timeline.py`](../backend/app/routers/timeline.py#L84) and [`test_timeline.py`](../backend/tests/test_timeline.py#L7); browser journey adds a timeline event at lines 46–69. | None for the tested local flow. |
 | G | Emergency QR selection, expiry, revoke, renew, view log | **DONE** | [`emergency.py`](../backend/app/routers/emergency.py#L56), expiry test [`test_emergency.py`](../backend/tests/test_emergency.py#L44), access-log test [`test_production_hardening.py`](../backend/tests/test_production_hardening.py#L143), renewal test at line 189, and field allowlist browser assertions at [`synthetic-journey.spec.ts`](../frontend/tests/e2e/synthetic-journey.spec.ts#L71). | Live-device scanning and production monitoring were not tested. |
 | H | Public emergency page, English/Hindi, patient-reported label, wallet card | **DONE** | Public page route [`emergency/[token]/page.tsx`](../frontend/src/app/emergency/%5Btoken%5D/page.tsx); language and print assertions in [`synthetic-journey.spec.ts`](../frontend/tests/e2e/synthetic-journey.spec.ts#L71). | Physical print output and non-Chromium mobile devices remain untested. |
-| I | Family profiles and viewer/caregiver/editor | **PARTIAL** | Role gate [`profile_access.py`](../backend/app/profile_access.py#L48); browser coverage [`phase1.spec.ts`](../frontend/tests/e2e/phase1.spec.ts#L481). | Caregiver and editor currently have the same write permission. Two existing API family tests fail because their fixtures omit required profile fields. |
+| I | Family profiles and viewer/caregiver/editor | **PARTIAL** | Role gate [`profile_access.py`](../backend/app/profile_access.py#L48); browser and API coverage [`phase1.spec.ts`](../frontend/tests/e2e/phase1.spec.ts#L481) and [`test_family_access.py`](../backend/tests/test_family_access.py#L9). | Caregiver and editor currently have the same write permission. |
 | J | Data download, FHIR R4 closeness, permanent deletion | **PARTIAL** | Export/deletion browser step [`synthetic-journey.spec.ts`](../frontend/tests/e2e/synthetic-journey.spec.ts#L125); bdl-1 regression [`test_fhir_export.py`](../backend/tests/test_fhir_export.py#L116); deletion test [`test_production_hardening.py`](../backend/tests/test_production_hardening.py#L255). | Run the official R4 schema test and document the supported resource subset. It was skipped in the latest run. |
 | K | Consent and purpose limitation | **PARTIAL** | [`test_dpdp_consent.py`](../backend/tests/test_dpdp_consent.py#L9) covers consent records, withdrawal of emergency-sharing consent, and payload-free audit log. | Guide approval of privacy/terms, retention, contact, and operational data-subject request wording. No legal compliance claim is made. |
 | L | Argon2, secure sessions, Fernet, rotation, Redis limits, audit logs | **PARTIAL** | [`security.py`](../backend/app/security.py#L18), [`test_crypto_rotation.py`](../backend/tests/test_crypto_rotation.py#L34), [`test_rate_limit.py`](../backend/tests/test_rate_limit.py#L26), and [`test_operations_hardening.py`](../backend/tests/test_operations_hardening.py#L106). | Verify configured production services and complete an independent security review. The latest full test suite is not green. |
@@ -150,10 +143,10 @@ The synopsis contains a 12-week Gantt plan. It is a planned sequence, not a veri
 
 ### Code and verification evidence
 
-- [`PROJECT_LOG.md`](../PROJECT_LOG.md) records dated changes and previous verification runs. This report states the latest backend failure count separately so older green results are not mistaken for current results.
+- [`PROJECT_LOG.md`](../PROJECT_LOG.md) records dated changes and verification runs. This report states the latest backend result separately from the earlier failing CI run.
 - [`frontend/tests/e2e/synthetic-journey.spec.ts`](../frontend/tests/e2e/synthetic-journey.spec.ts) is the principal current synthetic browser journey.
 - Backend API tests are under [`backend/tests/`](../backend/tests/); the latest full suite result is 131 passed, 4 failed, 1 skipped.
 
 ## Conclusion
 
-The project implements the main patient-controlled profile, document review, timeline, emergency link, family access, export, and deletion workflows. The latest Chromium journey passed with synthetic accounts, and the frontend build and static checks passed. Four stale backend fixtures still fail the full suite. Docker/PostgreSQL, live mail/scanner/rate-limiter/AI services, and the optional FHIR schema run remain unverified. The app can support a controlled student demo after clearly disclosing these limits; production or clinical use needs operational, security, privacy, and guide review first.
+The project implements the main patient-controlled profile, document review, timeline, emergency link, family access, export, and deletion workflows. The latest Chromium journey passed with synthetic accounts, and the backend suite passed 135 tests after fixture corrections. Docker/PostgreSQL, live mail/scanner/rate-limiter/AI services, and the optional FHIR schema run remain unverified. The app can support a controlled student demo after clearly disclosing these limits; production or clinical use needs operational, security, privacy, and guide review first.

@@ -4,7 +4,7 @@
 
 ### Verification boundary (21 December 2026)
 
-The latest local Chromium run used synthetic accounts, Python 3.11.18, and an isolated SQLite database. Five Playwright tests passed. Ruff, frontend lint, typecheck, and the local production build passed. The current full backend pytest run reported **131 passed, 4 failed, 1 skipped, 1 warning**. Four older test fixtures omit required profile answers, and the optional FHIR R4 schema test skipped because `FHIR_R4_SCHEMA` was unset. Docker/PostgreSQL, live SMTP/Resend, Redis, ClamAV, and an external AI provider were not exercised. See `FINAL_PROJECT_REPORT.md` and `UNTESTED_AND_SYNOPSIS_GAPS.md` for details.
+The latest local Chromium run used synthetic accounts, Python 3.11.18, and an isolated SQLite database. Five Playwright tests passed. Ruff, frontend lint, typecheck, and the local production build passed. After updating older synthetic fixtures, the latest full backend pytest run reported **135 passed, 1 skipped, 1 warning**. The optional FHIR R4 schema test skipped because `FHIR_R4_SCHEMA` was unset. Docker/PostgreSQL, live SMTP/Resend, Redis, ClamAV, and an external AI provider were not exercised. See `FINAL_PROJECT_REPORT.md` and `UNTESTED_AND_SYNOPSIS_GAPS.md` for details.
 
 Caregiver and editor currently share the same write permission in `backend/app/profile_access.py`; only viewer is read-only. The frontend Explore Demo is a separate, non-persistent simulation and does not exercise backend APIs.
 

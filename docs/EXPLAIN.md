@@ -124,7 +124,7 @@ It is a client-side fictional walkthrough with Aarav and Ira. Edits and review c
 
 ### 24. What are the latest test results?
 
-The latest Chromium run passed five Playwright tests, and Ruff, frontend lint, typecheck, and production build passed. Backend pytest reported 131 passed, 4 failed, 1 skipped. Four tests still have old fixtures that omit required profile values. See [`PROJECT_LOG.md`](../PROJECT_LOG.md#L3) and [`FINAL_PROJECT_REPORT.md`](FINAL_PROJECT_REPORT.md#L100).
+The latest Chromium run passed five Playwright tests, and Ruff, frontend lint, typecheck, and production build passed. Backend pytest reported 135 passed and 1 skipped after complete synthetic fixtures were added. See [`PROJECT_LOG.md`](../PROJECT_LOG.md#L3) and [`FINAL_PROJECT_REPORT.md`](FINAL_PROJECT_REPORT.md#L85).
 
 ### 25. What is still needed before a production deployment?
 

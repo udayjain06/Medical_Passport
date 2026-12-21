@@ -1,5 +1,12 @@
 # Project Log
 
+## 2026-12-21 — Correct CI profile fixtures
+
+- Updated the emergency profile fixture and dependent profile fixtures with complete synthetic answers required by the API.
+- The viewer write test now sends a complete valid profile and still expects **403**, so authorization is tested after request validation.
+- Verification: backend pytest **135 passed, 1 skipped, 1 warning** in 64.25 seconds. The optional FHIR schema test skipped because `FHIR_R4_SCHEMA` was unset. Ruff format check reported 76 files already formatted; Ruff check passed.
+- Updated project docs and presentation to reflect the passing suite. No application runtime code changed.
+
 ## 2026-12-21 — Final project documentation package
 
 - Added a synopsis-structured final project report, an updated user guide, a synthetic-data demo script, Privacy and Terms drafts marked **needs guide approval**, a beginner explainer with 25 file-referenced viva questions, and a separate list of untested work and synopsis differences.

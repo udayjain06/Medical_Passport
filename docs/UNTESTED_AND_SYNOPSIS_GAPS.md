@@ -6,7 +6,7 @@
 
 | Item | Current evidence | Work remaining |
 |---|---|---|
-| Full backend suite | `pytest -q` reported **131 passed, 4 failed, 1 skipped, 1 warning**. | Update the synthetic fixtures in `backend/tests/test_emergency.py:12–23` and `backend/tests/test_family_access.py:39–48, 81–87, and 190–197`. Keep viewer write expectation at 403 with a valid complete body. Rerun all tests. |
+| Full backend suite | Latest `python -m pytest -q -p no:cacheprovider` reported **135 passed, 1 skipped, 1 warning**. | The earlier four fixture failures are fixed. The viewer test sends a complete profile and still expects 403. |
 | FHIR R4 JSON schema | `backend/tests/test_fhir_r4_schema.py:14–18` skipped because `FHIR_R4_SCHEMA` was not set. | Supply the downloaded HL7 R4 schema path and rerun the schema test. Do not present the focused bdl-1 test as a full schema validation. |
 | Docker Compose and PostgreSQL | Docker CLI unavailable on this workstation. | Run `docker compose config`, build/start the stack on a Docker-enabled host, run migrations against PostgreSQL, and check service health and shutdown/restart behavior. |
 

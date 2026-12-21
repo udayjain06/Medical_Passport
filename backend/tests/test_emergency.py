@@ -7,7 +7,7 @@ from test_phase1 import ORIGIN, register
 
 def test_emergency_consent_qr_fields_and_revocation(client: TestClient):
     assert register(client, "emergency@example.com").status_code == 201
-    client.put(
+    profile = client.put(
         "/api/profile",
         headers=ORIGIN,
         json={
@@ -16,9 +16,12 @@ def test_emergency_consent_qr_fields_and_revocation(client: TestClient):
             "known_allergies": "Synthetic allergy",
             "major_conditions": "",
             "current_medications": "",
-            "emergency_contacts": [],
+            "emergency_contacts": [
+                {"full_name": "Synthetic Contact", "phone_number": "+1 555 0100"}
+            ],
         },
     )
+    assert profile.status_code == 200, profile.text
     denied = client.post(
         "/api/emergency/shares",
         headers=ORIGIN,

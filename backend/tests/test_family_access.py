@@ -6,6 +6,17 @@ from test_phase1 import ORIGIN, register
 PDF = b"%PDF-1.4\n1 0 obj\n<<>>\nendobj\n%%EOF"
 
 
+def _complete_profile(full_name: str) -> dict:
+    return {
+        "full_name": full_name,
+        "blood_group": "Unknown",
+        "known_allergies": "Not sure",
+        "major_conditions": "",
+        "current_medications": "",
+        "emergency_contacts": [{"full_name": "Synthetic Contact", "phone_number": "+1 555 0100"}],
+    }
+
+
 def test_family_profile_sharing_switch_and_viewer_permissions(client: TestClient):
     assert register(client, "owner@example.com", "Owner Patient").status_code == 201
     profile_id = client.get("/api/profile").json()["id"]
@@ -42,7 +53,7 @@ def test_family_profile_sharing_switch_and_viewer_permissions(client: TestClient
         denied = family.put(
             "/api/profile",
             headers={**ORIGIN, "X-Patient-Profile": profile_id},
-            json={"full_name": "Changed"},
+            json=_complete_profile("Changed Synthetic Patient"),
         )
         assert denied.status_code == 403
     assert (
@@ -69,7 +80,7 @@ def test_dependent_profiles_have_independent_profile_and_document_scope(client: 
         "/api/profiles",
         headers=ORIGIN,
         json={
-            "full_name": "Synthetic Child",
+            **_complete_profile("Synthetic Child"),
             "relationship_label": "Child",
             "authority_confirmed": False,
         },
@@ -79,7 +90,7 @@ def test_dependent_profiles_have_independent_profile_and_document_scope(client: 
         "/api/profiles",
         headers=ORIGIN,
         json={
-            "full_name": "Synthetic Child",
+            **_complete_profile("Synthetic Child"),
             "relationship_label": "Child",
             "authority_confirmed": True,
         },
@@ -188,7 +199,7 @@ def test_archiving_dependent_retains_records_and_revokes_access_and_shares(clien
         "/api/profiles",
         headers=ORIGIN,
         json={
-            "full_name": "Archived Synthetic",
+            **_complete_profile("Archived Synthetic"),
             "relationship_label": "Child",
             "authority_confirmed": True,
         },

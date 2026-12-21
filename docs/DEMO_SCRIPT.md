@@ -46,7 +46,7 @@ Open **Emergency QR**. Change the selected fictional fields and press **Show QR 
 
 ### 8. Close with verified limits
 
-Say: “A separate local Chromium test passed the synthetic account journey, including a real temporary QR link and public English/Hindi emergency page. The latest backend suite still has four failing fixtures and one skipped FHIR schema test. PostgreSQL and Docker Compose were not tested because Docker is unavailable here.”
+Say: “A separate local Chromium test passed the synthetic account journey, including a real temporary QR link and public English/Hindi emergency page. The latest backend suite passed 135 tests. The optional FHIR schema test was skipped. PostgreSQL and Docker Compose were not tested because Docker is unavailable here.”
 
 ## If a question asks for a real workflow
 

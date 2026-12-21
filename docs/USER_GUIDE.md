@@ -75,6 +75,6 @@ For a backend journey, use the separate synthetic Playwright workflow described 
 ## Known limits
 
 - Local browser verification used SQLite and a test email hook. SMTP/Resend delivery, PostgreSQL, Docker Compose, Redis, and ClamAV were not exercised as live services.
-- The latest full backend suite had four failures caused by older test fixtures that omit now-required profile answers. See `FINAL_PROJECT_REPORT.md` and `UNTESTED_AND_SYNOPSIS_GAPS.md`.
+- The latest backend suite passed 135 tests after older fixtures were updated. The optional FHIR schema test was skipped because `FHIR_R4_SCHEMA` was unset. See `FINAL_PROJECT_REPORT.md` and `UNTESTED_AND_SYNOPSIS_GAPS.md`.
 - The optional HL7 R4 schema test was skipped in the latest run because `FHIR_R4_SCHEMA` was not set.
 - Live ABHA/ABDM linking is disabled. The app does not provide clinical advice or clinical validation.
