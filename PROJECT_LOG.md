@@ -1,5 +1,9 @@
 # Project Log
 
+## 2026-12-21 — Frontend lint cleanup
+
+- Removed an unused local variable reported by ESLint.
+
 ## 2026-12-21 — Middle initials in document review
 
 - Flag differing middle initials when comparing a document name with the profile name.
