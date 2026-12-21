@@ -86,6 +86,24 @@ _LAB = re.compile(
     r"(?P<value>\d+(?:\.\d+)?)\s*(?P<unit>10\^\d+/[A-Za-z]+|[A-Za-zµ%/][A-Za-z0-9µ%/^.\-]{0,14})?\s*"
     r"(?P<range>\d+(?:\.\d+)?\s*[-–]\s*\d+(?:\.\d+)?)?\s*(?P<flag>\b(?:H|L|High|Low|Abnormal)\b)?\s*$"
 )
+_LAB_RESULT = re.compile(
+    r"^(?:[<>≤≥]=?\s*)?[+-]?(?:\d+(?:\.\d+)?|\.\d+)(?=\s|$|[/%])"
+    r"|^(?:positive|negative|not detected|detected|non[- ]reactive|reactive|"
+    r"normal|abnormal|present|absent|trace)(?:\b|$)",
+    re.I,
+)
+
+
+def has_lab_result(value: str) -> bool:
+    """Require an explicit result after the test name."""
+    if not isinstance(value, str):
+        return False
+    name, separator, result = value.partition(":")
+    return bool(
+        separator and any(char.isalpha() for char in name) and _LAB_RESULT.match(result.strip())
+    )
+
+
 _KNOWN_TESTS = (
     "hemoglobin",
     "haemoglobin",
@@ -262,7 +280,17 @@ def extract_structured(pages: list[dict]) -> list[dict]:
             if m := _LAB.match(lab_text):
                 test = m.group("test").strip()
                 known = any(k in test.lower() for k in _KNOWN_TESTS)
-                if m.group("range") or (known and m.group("unit")):
+                unit = (m.group("unit") or "").casefold()
+                measurement_unit = (
+                    "/" in unit
+                    or "%" in unit
+                    or unit in {"mg", "g", "ng", "µg", "iu", "units", "mmol", "µmol", "fl", "pg"}
+                )
+                if (
+                    m.group("range")
+                    or (known and (measurement_unit or ":" in lab_text))
+                    or (lab_label and ":" in lab_text)
+                ):
                     value = f"{test}: {m.group('value')} {m.group('unit') or ''}".strip()
                     if m.group("range"):
                         value += f" (ref {m.group('range')})"
@@ -289,7 +317,7 @@ def extract_structured(pages: list[dict]) -> list[dict]:
                             0.8,
                         )
                     )
-            elif lab_label:
+            elif lab_label and has_lab_result(lab_text):
                 add(_candidate("lab_test", lab_text, number, conf, line, weight=0.8))
     if not any(item["field"] in EVENT_FIELDS for item in out):
         for page in pages:

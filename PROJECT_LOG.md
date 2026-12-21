@@ -1,5 +1,10 @@
 # Project Log
 
+## 2026-12-21 — Lab results require a value
+
+- Test labels without a result are no longer extracted or confirmed as lab results.
+- Added synthetic tests for numeric and qualitative results and review validation.
+
 ## 2026-12-21 — Required profile answers and FHIR collection
 
 - Require a blood group, an allergy answer, and at least one emergency contact on profile saves and dependent creation. Existing incomplete profiles remain readable and are prompted for completion.

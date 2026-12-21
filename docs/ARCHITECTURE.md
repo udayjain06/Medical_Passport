@@ -23,7 +23,7 @@ Explore Demo opens `/demo`. Its fictional profiles, document previews, review ch
 
 The previous seeded demonstration remains in the repository for historical local use. The current entry point does not depend on its seed or startup script. See the README for the current launch steps.
 
-PDF processing reads embedded text with pypdfium2 on each page and uses local OCR for pages with little text. Extracted candidates can be saved as a draft. Confirmation requires every candidate to be reviewed and adds accepted medical facts to the timeline.
+PDF processing reads embedded text with pypdfium2 on each page and uses local OCR for pages with little text. Extracted candidates can be saved as a draft. Confirmation requires every candidate to be reviewed and adds accepted medical facts to the timeline. Lab results require an explicit value after the test name.
 
 ## Backend layout
 

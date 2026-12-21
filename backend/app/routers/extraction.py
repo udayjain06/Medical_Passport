@@ -36,7 +36,7 @@ from app.models import (
 from app.profile_access import require_write
 from app.rate_limit import auth_rate_limiter
 from app.routers.documents import _document
-from app.structured_extraction import names_match
+from app.structured_extraction import has_lab_result, names_match
 
 router = APIRouter(prefix="/api/documents", tags=["document extraction"])
 
@@ -221,6 +221,8 @@ def process_document(
         extraction.candidates = [
             {**candidate, "candidate_id": candidate.get("candidate_id") or str(uuid.uuid4())}
             for candidate in candidates
+            if candidate.get("field") != "lab_test"
+            or (isinstance(candidate.get("value"), str) and has_lab_result(candidate["value"]))
         ]
         extraction.ocr_text = "\n".join(line["text"] for page in pages for line in page["lines"])
         extraction.engine_version = engine
@@ -275,6 +277,8 @@ def update_extraction(
         status = item.get("review_status", "pending")
         if not isinstance(status, str) or status not in REVIEW_STATUSES:
             raise HTTPException(422, "Review status must be pending, accepted or rejected")
+        if item["field"] == "lab_test" and status != "rejected" and not has_lab_result(value):
+            raise HTTPException(422, "Enter a lab test name and result as 'test: result'")
         clean.append(
             {
                 **item,
@@ -307,6 +311,10 @@ def confirm_extraction(
     accepted = [c for c in candidates if c.get("review_status") == "accepted"]
     if not accepted:
         raise HTTPException(422, "Accept at least one item before confirming")
+    if any(
+        c.get("field") == "lab_test" and not has_lab_result(c.get("value", "")) for c in accepted
+    ):
+        raise HTTPException(422, "Enter a lab test name and result as 'test: result'")
     if any(c.get("review_status", "pending") == "pending" for c in candidates):
         raise HTTPException(409, "Review every pending item before confirming the extraction.")
     doctor = next((c["value"] for c in accepted if c["field"] == "doctor_name"), None)
