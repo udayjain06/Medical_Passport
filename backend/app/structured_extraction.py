@@ -370,4 +370,11 @@ def names_match(a: str, b: str) -> bool:
         return False
     if left == right:
         return True
-    return len(left) >= 2 and len(right) >= 2 and left[0] == right[0] and left[-1] == right[-1]
+    if len(left) < 2 or len(right) < 2 or left[0] != right[0] or left[-1] != right[-1]:
+        return False
+    left_middle, right_middle = left[1:-1], right[1:-1]
+    if not left_middle or not right_middle:
+        return True
+    return len(left_middle) == len(right_middle) and all(
+        a[0] == b[0] for a, b in zip(left_middle, right_middle, strict=True)
+    )

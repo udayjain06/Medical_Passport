@@ -1,5 +1,10 @@
 # Project Log
 
+## 2026-12-21 — Middle initials in document review
+
+- Flag differing middle initials when comparing a document name with the profile name.
+- Added synthetic comparison and review-warning tests.
+
 ## 2026-12-21 — Lab results require a value
 
 - Test labels without a result are no longer extracted or confirmed as lab results.

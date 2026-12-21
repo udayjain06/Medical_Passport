@@ -45,6 +45,10 @@ def test_sparse_pdf_falls_back_to_ocr(monkeypatch):
         ("Aarav Patel", "Meera Patel", False),
         ("Dr. Aarav Mehta", "Aarav Mehta", True),
         ("Aarav K Mehta", "Aarav Mehta", True),
+        ("Aarav K Mehta", "Aarav R Mehta", False),
+        ("Aarav R Mehta", "Aarav K Mehta", False),
+        ("Aarav Kiran Mehta", "Aarav K. Mehta", True),
+        ("Aarav K R Mehta", "Aarav K S Mehta", False),
         ("अजय शर्मा", "अजय वर्मा", False),
         ("", "Aarav Mehta", False),
     ],
@@ -79,3 +83,22 @@ def test_review_draft_persists_and_pending_items_must_be_reviewed(client: TestCl
     rejected = client.post(f"{base}/extraction/reject", headers=ORIGIN)
     assert rejected.status_code == 200
     assert all(c["review_status"] == "rejected" for c in rejected.json()["candidates"])
+
+
+def test_different_middle_initial_is_flagged_for_review(client: TestClient):
+    assert register(client, "middle-initial@example.com", "Aarav R Mehta").status_code == 201
+    upload = client.post(
+        "/api/documents",
+        headers=ORIGIN,
+        files={"file": ("synthetic.pdf", fixture_bytes(DEMO_DOCUMENTS[0]), "application/pdf")},
+    )
+    assert upload.status_code == 201, upload.text
+    base = f"/api/documents/{upload.json()['id']}"
+    processed = client.post(f"{base}/process", headers=ORIGIN)
+    assert processed.status_code == 200, processed.text
+    candidates = processed.json()["candidates"]
+    name = next(item for item in candidates if item["field"] == "patient_name")
+    name["value"] = "Aarav K Mehta"
+    saved = client.put(f"{base}/extraction", headers=ORIGIN, json={"candidates": candidates})
+    assert saved.status_code == 200, saved.text
+    assert any("does not match" in warning for warning in saved.json()["warnings"])
