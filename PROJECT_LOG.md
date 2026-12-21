@@ -1,5 +1,13 @@
 # Project Log
 
+## 2026-12-21 — Final project documentation package
+
+- Added a synopsis-structured final project report, an updated user guide, a synthetic-data demo script, Privacy and Terms drafts marked **needs guide approval**, a beginner explainer with 25 file-referenced viva questions, and a separate list of untested work and synopsis differences.
+- Created a ten-slide PowerPoint deck using three genuine screenshots from the latest synthetic Playwright run. Rendered and visually reviewed every slide. Finalizer checks passed: ten-slide count, package integrity, layout geometry, Arial font policy, and first-party Artifact Tool import. Native PowerPoint execution was not tested.
+- Copied the three source screenshots to `docs/presentation-assets/` so the deck’s visual evidence can be reviewed independently.
+- Current verification status recorded without rerunning application tests for this documentation-only task: backend pytest **131 passed, 4 failed, 1 skipped, 1 warning**; Ruff format/check passed; frontend lint/typecheck/build passed; Chromium Playwright **5 passed (1.1m)**. The four backend failures are older profile fixtures missing fields now required by the API. Docker/PostgreSQL, live SMTP/Resend, Redis, ClamAV, external AI, and the optional FHIR R4 schema check remain unverified.
+- No application source code was changed.
+
 ## 2026-12-21 — Audit-fix verification
 
 - Ran 49 selected functional tests with synthetic data. All passed, with one existing Starlette/httpx deprecation warning. The HL7 R4 schema test ran against the official schema.
