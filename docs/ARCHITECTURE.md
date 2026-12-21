@@ -17,6 +17,8 @@ The frontend does not hold session tokens in JavaScript. FastAPI validates every
 
 Profile saves and dependent creation require a blood group, an allergy answer, and at least one emergency contact. The profile form and dashboard use the same completion rule. Existing incomplete profiles remain readable. FHIR exports use collection Bundles without `total` under R4 bdl-1.
 
+After a dependent is created, the family page signals the profile switcher to reload the available profile list. The selected profile stays in session storage and the current route reloads after a selection so profile-scoped data is fetched again.
+
 ## Local synthetic demo
 
 Explore Demo opens `/demo`. Its fictional profiles, document previews, review choices, and card presentation are held in React state. The page makes no backend calls and resets on reload.

@@ -307,3 +307,10 @@
 - Verification passed for 24 focused backend tests, including the official R4 JSON schema check. Ruff, frontend type checking, and the production build passed. ESLint reported one existing unused-variable warning.
 - A new Playwright workflow test was added. The environment blocked starting the isolated frontend server, so that test was not run. The previous seeded demo artifacts remain in place for historical use.
 - Added Hindi labels for profile, document, and dashboard screens. The Docker frontend build now uses standalone output with the API origin supplied at build time. Standalone output was verified locally; Docker was unavailable.
+
+## 2026-12-21 — Full synthetic browser journey
+
+- **Fixed:** The profile switcher did not refresh its options after a dependent was added. The family form now signals the switcher to reload profiles; selecting a dependent stores the active profile and reloads the current route. Moved session-storage state loading into the asynchronous profile refresh to satisfy the current React lint rule.
+- **Tests:** Added a Playwright journey covering signup, test-hook email verification, required profile fields, image upload and OCR review, timeline creation, QR link and printable wallet card, English/Hindi emergency view, dependent creation and switching, JSON/FHIR exports, and permanent account deletion. Updated older browser fixtures to submit the now-required profile fields.
+- **Verification:** The app ran on Python **3.11.18** with an isolated synthetic SQLite database and local email test hook. `npx playwright test --reporter=line --workers=1` — **5 passed (1.1m)** against the rebuilt production frontend. `npm run lint` — **passed**; `npm run typecheck` — **passed**; `npm run build` — **passed** (20/20 static-generation steps). `git diff --check` — passed.
+- **Not tested:** Docker Compose and PostgreSQL, because the Docker CLI is not installed on this machine. SMTP/Resend delivery was not exercised; browser verification used the in-memory test email hook. No live ABHA linking was attempted.

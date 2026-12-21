@@ -133,16 +133,16 @@ test("registration, protected profile, persistence, logout, and login", async ({
   await expect(page.getByRole("heading", { name: "Welcome, Test Patient" })).toBeVisible();
 
   await page.getByRole("link", { name: "Review or edit profile" }).click();
-  await page.getByLabel("Known allergies").fill("Patient reports penicillin allergy");
-  await page.getByLabel("Blood group").selectOption("O+");
+  await page.getByLabel("Allergies (required)").fill("Patient reports penicillin allergy");
+  await page.getByLabel("Blood group (required)").selectOption("O+");
   await page.getByLabel("Contact name").fill("Emergency Contact");
   await page.getByLabel("Contact phone").fill("+91 98765 43210");
   await page.getByLabel("Relationship (optional)").fill("Sibling");
   await page.getByRole("button", { name: "Save profile" }).click();
   await expect(page.getByRole("status")).toHaveText("Profile saved.");
   await page.reload();
-  await expect(page.getByLabel("Known allergies")).toHaveValue("Patient reports penicillin allergy");
-  await expect(page.getByLabel("Blood group")).toHaveValue("O+");
+  await expect(page.getByLabel("Allergies (required)")).toHaveValue("Patient reports penicillin allergy");
+  await expect(page.getByLabel("Blood group (required)")).toHaveValue("O+");
 
   const replacementPassword = "New-safe-demo-passphrase-77";
   await page.goto("/forgot-password");
@@ -449,7 +449,11 @@ test("registration, protected profile, persistence, logout, and login", async ({
   const withdrawalUrl = new URL(new URL(withdrawalLink!).pathname, page.url()).toString();
 
   await page.goto("/family");
-  await page.getByLabel("Dependent full name").fill("Synthetic Dependent");
+  await page.getByLabel("Full name", { exact: true }).fill("Synthetic Dependent");
+  await page.getByLabel("Blood group (required)").selectOption("Unknown");
+  await page.getByRole("button", { name: "Not sure" }).click();
+  await page.getByLabel("Emergency contact name (required)").fill("Synthetic Contact");
+  await page.getByLabel("Emergency contact phone (required)").fill("+91 90000 00001");
   await page.getByText("I have consent or lawful authority").click();
   await page.getByRole("button", { name: "Add dependent" }).click();
   await expect(page.getByRole("status")).toContainText("Dependent profile created");

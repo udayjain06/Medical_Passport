@@ -46,6 +46,7 @@ export default function Family() {
       }) });
       setSuccess("Dependent profile created. Switch profiles in the top navigation.");
       setFullName(""); setAuthority(false); setBloodGroup(""); setAllergies(""); setContactName(""); setContactPhone(""); await load();
+      window.dispatchEvent(new Event("medical-passport:profiles-updated"));
     } catch (x) { setError(x instanceof Error ? x.message : "Could not create dependent profile"); }
   }
 

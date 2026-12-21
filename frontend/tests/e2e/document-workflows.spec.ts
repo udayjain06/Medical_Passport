@@ -37,6 +37,8 @@ test("contacts and document review drafts persist", async ({ page }) => {
   await expect(page).toHaveURL(/\/dashboard$/);
 
   await page.goto("/profile");
+  await page.getByLabel("Blood group (required)").selectOption("Unknown");
+  await page.getByRole("button", { name: "Not sure" }).click();
   await page.getByLabel("Contact name").fill("First Contact");
   await page.getByLabel("Contact phone").fill("+91 98765 43210");
   await page.getByRole("button", { name: "Add contact" }).click();
