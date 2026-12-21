@@ -1,5 +1,12 @@
 # Project Log
 
+## 2026-12-21 — Audit-fix verification
+
+- Ran 49 selected functional tests with synthetic data. All passed, with one existing Starlette/httpx deprecation warning. The HL7 R4 schema test ran against the official schema.
+- A fresh SQLite database reached the Alembic head and reported no migration drift.
+- Ruff formatting and checks passed across the backend. Frontend lint, typecheck and production build passed in a fresh copy.
+- The full suite and security-focused test updates were not completed. The requested viewer test remains outstanding.
+
 ## 2026-12-21 — Frontend lint cleanup
 
 - Removed an unused local variable reported by ESLint.
