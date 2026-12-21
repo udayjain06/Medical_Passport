@@ -70,6 +70,11 @@ test("synthetic patient completes the passport journey", async ({ page, browser 
   });
   await test.step("QR and printable wallet card", async () => {
     await page.goto("/emergency");
+    const selectedFields = page.locator(".emergency-fields");
+    await selectedFields.getByLabel("Blood group").uncheck();
+    await selectedFields.getByLabel("Known allergies").uncheck();
+    await selectedFields.getByLabel("Critical conditions").uncheck();
+    await selectedFields.getByLabel("Emergency contacts").uncheck();
     await page.locator("#share-expiry").selectOption("8760");
     await page.getByRole("checkbox", { name: /I understand anyone with this QR link/ }).check();
     await page.getByRole("button", { name: "Create emergency QR" }).click();
@@ -89,6 +94,9 @@ test("synthetic patient completes the passport journey", async ({ page, browser 
       await expect(publicPage.getByRole("heading", { name: "Synthetic Patient" })).toBeVisible();
       await expect(publicPage.getByText(/Emergency summary/)).toBeVisible();
       await expect(publicPage.getByText(/Patient-reported information/)).toBeVisible();
+      await expect(publicPage.getByRole("heading", { name: "Blood group" })).toHaveCount(0);
+      await expect(publicPage.getByRole("heading", { name: "Allergies" })).toHaveCount(0);
+      await expect(publicPage.getByRole("heading", { name: "Emergency contacts" })).toHaveCount(0);
       await publicPage.getByRole("combobox", { name: "Language" }).selectOption("hi");
       await expect(publicPage.locator("html")).toHaveAttribute("lang", "hi");
       await expect(publicPage.getByText(/आपातकालीन सारांश/)).toBeVisible();
