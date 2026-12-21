@@ -514,6 +514,31 @@ test("registration, protected profile, persistence, logout, and login", async ({
   await familyPage.goto("/timeline");
   await expect(familyPage.getByText(/This profile is read-only/)).toBeVisible();
   await expect(familyPage.getByRole("button", { name: "Add event" })).toHaveCount(0);
+
+  await page.goto("/family");
+  await page.getByLabel("Profile to share").selectOption({ label: "Test Patient" });
+  await page.getByLabel("Family member account email").fill(familyEmail);
+  await page.getByLabel("Access role").selectOption("editor");
+  await page.getByRole("button", { name: "Grant access" }).click();
+  await expect(page.getByRole("status")).toContainText("Access granted");
+  await familyPage.goto("/dashboard");
+  await familyPage.getByLabel("Switch patient profile").selectOption({ label: "Test Patient · editor" });
+  await familyPage.goto("/timeline");
+  await expect(familyPage.getByRole("button", { name: "Add event" })).toBeVisible();
+  await familyPage.getByLabel("Event title").fill("Synthetic editor event");
+  await familyPage.getByRole("button", { name: "Add event" }).click();
+  await expect(familyPage.getByRole("heading", { name: "Synthetic editor event" })).toBeVisible();
+
+  await page.goto("/family");
+  await page.getByLabel("Profile to share").selectOption({ label: "Test Patient" });
+  await page.getByLabel("Family member account email").fill(familyEmail);
+  await page.getByLabel("Access role").selectOption("caregiver");
+  await page.getByRole("button", { name: "Grant access" }).click();
+  await expect(page.getByRole("status")).toContainText("Access granted");
+  await familyPage.goto("/dashboard");
+  await familyPage.getByLabel("Switch patient profile").selectOption({ label: "Test Patient · caregiver" });
+  await familyPage.goto("/timeline");
+  await expect(familyPage.getByRole("button", { name: "Add event" })).toBeVisible();
   await familyContext.close();
 
   await page.goto("/settings/abha");
