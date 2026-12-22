@@ -9,6 +9,12 @@
 - Verification: backend pytest **138 passed, 1 skipped** (optional FHIR R4 schema not configured); Ruff format/check passed; `pip check` passed; Vercel Blob SDK import passed; fresh temporary SQLite `alembic upgrade head` and `alembic check` passed; synthetic local `/healthz` and `/readyz` returned 200; frontend lint, typecheck, and production build passed.
 - Deployment boundary: the production frontend remains reachable, but the production API still returns Vercel 404 because the Vercel project remains configured for `frontend/` only. The repo wiring is not live-tested. A repository-root Services project setup and owner-provided PostgreSQL, Redis, ClamAV, email, private Blob, and production secret settings are still required. No Vercel dashboard setting was changed; no live user/patient data was used.
 
+## 2026-12-22 — CI test isolation fix
+
+- Updated the Vercel production-default test to clear the workflow's inherited `APP_ENV=test` before checking Vercel Preview defaults.
+- Re-ran the full backend suite on Python 3.12 with synthetic CI-style environment values: **138 passed, 1 skipped** (FHIR schema not configured).
+- Ruff formatting and lint checks passed. No application behavior changed.
+
 ## 2026-12-21 — Correct CI profile fixtures
 
 - Updated the emergency profile fixture and dependent profile fixtures with complete synthetic answers required by the API.

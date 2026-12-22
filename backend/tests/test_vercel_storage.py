@@ -56,6 +56,7 @@ def test_vercel_blob_storage_encrypts_reads_rotates_and_deletes(monkeypatch):
 
 
 def test_vercel_environment_defaults_to_production_and_private_blob(monkeypatch):
+    monkeypatch.delenv("APP_ENV", raising=False)
     monkeypatch.setenv("VERCEL_ENV", "preview")
     monkeypatch.setenv("BLOB_STORE_ID", "store_synthetic")
     from cryptography.fernet import Fernet
