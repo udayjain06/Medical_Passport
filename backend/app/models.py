@@ -95,7 +95,10 @@ class PatientProfile(Base):
     relationship_label: Mapped[str | None] = mapped_column(String(60), nullable=True)
     full_name: Mapped[str] = mapped_column(String(120), nullable=False)
     date_of_birth: Mapped[date | None] = mapped_column(Date, nullable=True)
-    blood_group: Mapped[str | None] = mapped_column(String(3), nullable=True)
+    # SQLite does not enforce VARCHAR length. Retain its existing column definition.
+    blood_group: Mapped[str | None] = mapped_column(
+        String(7).with_variant(String(3), "sqlite"), nullable=True
+    )
     phone_number: Mapped[str | None] = mapped_column(String(32), nullable=True)
     known_allergies: Mapped[str | None] = mapped_column(Text, nullable=True)
     major_conditions: Mapped[str | None] = mapped_column(Text, nullable=True)

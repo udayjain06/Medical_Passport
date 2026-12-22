@@ -7,6 +7,7 @@ accepts it. Rules only copy what is written on the document; nothing is inferred
 from __future__ import annotations
 
 import re
+import unicodedata
 from datetime import date
 
 MONTHS = {
@@ -56,7 +57,7 @@ _LABELLED = {
     ),
 }
 _NEGATIVE_ALLERGY = re.compile(r"^\s*(nil|none|nka|nkda|no known.*|not known|n/a|-)\s*\.?$", re.I)
-_DOCTOR = re.compile(r"\b(Dr\.?\s+[A-Z][A-Za-z.]*(?:\s+[A-Z][A-Za-z.]*){0,3})")
+_DOCTOR = re.compile(r"\b(Dr\.?\s*[A-Z][A-Za-z.]*(?:\s+[A-Z][A-Za-z.]*){0,3})")
 _HOSPITAL = re.compile(
     r"\b(hospital|clinic|nursing home|diagnostics?|laborator(?:y|ies)|pathlab|"
     r"medical cent(?:re|er)|healthcare|health care|polyclinic|institute of)\b",
@@ -81,10 +82,28 @@ _FREQ = re.compile(
 )
 _DURATION = re.compile(r"\b(?:x|for)?\s*\d+\s*(?:days?|weeks?|months?|d|wk)\b", re.I)
 _LAB = re.compile(
-    r"^\s*(?P<test>[A-Za-z][A-Za-z0-9 ()/%\-]{1,40}?)\s*[:\-]?\s+"
-    r"(?P<value>\d+(?:\.\d+)?)\s*(?P<unit>[A-Za-zµ%/][A-Za-z0-9µ%/^.\-]{0,14})?\s*"
+    r"^\s*(?P<test>[A-Za-z][A-Za-z0-9 ()/%\-]{1,40}?)\s*(?::\s*|\s+)"
+    r"(?P<value>\d+(?:\.\d+)?)\s*(?P<unit>10\^\d+/[A-Za-z]+|[A-Za-zµ%/][A-Za-z0-9µ%/^.\-]{0,14})?\s*"
     r"(?P<range>\d+(?:\.\d+)?\s*[-–]\s*\d+(?:\.\d+)?)?\s*(?P<flag>\b(?:H|L|High|Low|Abnormal)\b)?\s*$"
 )
+_LAB_RESULT = re.compile(
+    r"^(?:[<>≤≥]=?\s*)?[+-]?(?:\d+(?:\.\d+)?|\.\d+)(?=\s|$|[/%])"
+    r"|^(?:positive|negative|not detected|detected|non[- ]reactive|reactive|"
+    r"normal|abnormal|present|absent|trace)(?:\b|$)",
+    re.I,
+)
+
+
+def has_lab_result(value: str) -> bool:
+    """Require an explicit result after the test name."""
+    if not isinstance(value, str):
+        return False
+    name, separator, result = value.partition(":")
+    return bool(
+        separator and any(char.isalpha() for char in name) and _LAB_RESULT.match(result.strip())
+    )
+
+
 _KNOWN_TESTS = (
     "hemoglobin",
     "haemoglobin",
@@ -246,7 +265,10 @@ def extract_structured(pages: list[dict]) -> list[dict]:
                             )
                         )
                         break
-                continue
+                else:
+                    when = None
+                if when is not None:
+                    continue
             if _HOSPITAL.search(line) and not line[:1].isdigit() and len(line) <= 90:
                 add(_candidate("hospital_name", line, number, conf, line, weight=0.7))
                 continue
@@ -258,7 +280,17 @@ def extract_structured(pages: list[dict]) -> list[dict]:
             if m := _LAB.match(lab_text):
                 test = m.group("test").strip()
                 known = any(k in test.lower() for k in _KNOWN_TESTS)
-                if m.group("range") or (known and m.group("unit")):
+                unit = (m.group("unit") or "").casefold()
+                measurement_unit = (
+                    "/" in unit
+                    or "%" in unit
+                    or unit in {"mg", "g", "ng", "µg", "iu", "units", "mmol", "µmol", "fl", "pg"}
+                )
+                if (
+                    m.group("range")
+                    or (known and (measurement_unit or ":" in lab_text))
+                    or (lab_label and ":" in lab_text)
+                ):
                     value = f"{test}: {m.group('value')} {m.group('unit') or ''}".strip()
                     if m.group("range"):
                         value += f" (ref {m.group('range')})"
@@ -285,7 +317,7 @@ def extract_structured(pages: list[dict]) -> list[dict]:
                             0.8,
                         )
                     )
-            elif lab_label:
+            elif lab_label and has_lab_result(lab_text):
                 add(_candidate("lab_test", lab_text, number, conf, line, weight=0.8))
     if not any(item["field"] in EVENT_FIELDS for item in out):
         for page in pages:
@@ -306,13 +338,43 @@ def extract_structured(pages: list[dict]) -> list[dict]:
 
 
 def names_match(a: str, b: str) -> bool:
-    """Loose token-overlap check used to warn when a document names a different person."""
+    """Compare full names conservatively, including Unicode names."""
 
-    def tokens(value: str) -> set[str]:
-        cleaned = re.sub(r"\b(mr|mrs|ms|miss|master|baby|shri|smt|dr)\b\.?", "", value.lower())
-        return {t for t in re.findall(r"[a-z]{2,}", cleaned)}
+    def tokens(value: str) -> list[str]:
+        value = unicodedata.normalize("NFKC", value).casefold()
+        words, current = [], ""
+        for char in value:
+            if unicodedata.category(char)[0] in {"L", "M"}:
+                current += char
+            elif current:
+                words.append(current)
+                current = ""
+        if current:
+            words.append(current)
+        while words and words[0] in {
+            "mr",
+            "mrs",
+            "ms",
+            "miss",
+            "master",
+            "baby",
+            "shri",
+            "smt",
+            "dr",
+        }:
+            words.pop(0)
+        return words
 
     left, right = tokens(a), tokens(b)
     if not left or not right:
+        return False
+    if left == right:
         return True
-    return len(left & right) / min(len(left), len(right)) >= 0.5
+    if len(left) < 2 or len(right) < 2 or left[0] != right[0] or left[-1] != right[-1]:
+        return False
+    left_middle, right_middle = left[1:-1], right[1:-1]
+    if not left_middle or not right_middle:
+        return True
+    return len(left_middle) == len(right_middle) and all(
+        a[0] == b[0] for a, b in zip(left_middle, right_middle, strict=True)
+    )

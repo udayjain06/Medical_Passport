@@ -66,19 +66,11 @@ Email verification uses signed one-time links that expire after 24 hours; passwo
 
 ## Run the synthetic demo
 
-From the repository root, run:
+Explore Demo opens `/demo`, a frontend-only presentation with fictional profiles, sample documents, timeline examples, and a simulated emergency card. Changes live in the page state and reset on reload. The demo requires no backend seed or demo account.
 
-```powershell
-.\scripts\start-demo.ps1
-```
+From `frontend/`, run `npm run dev`, open the local URL printed by Next.js, and choose **Explore Demo**. The normal application still requires the backend described above.
 
-This uses the existing local database and storage, applies pending Alembic migrations, adds only missing records for the reserved fictional account, and starts or reuses the configured API and Next.js development server. It never resets the database or replaces an existing record. The backend must already be configured for `APP_ENV=development`; production startup rejects `DEMO_MODE=true`. `.env.demo.example` documents the demo-only flags. Keep your existing `backend/.env` and `frontend/.env.local` settings.
-
-Open the printed application URL and choose **Explore Demo**. The synthetic account is `demo@medicalpassport.local`; no password or external email/AI credentials are needed. It uses the normal FastAPI cookie session and existing APIs. Its persistent banner and document review identify synthetic information and deterministic fallback extraction. The demo's one-click sign-in is disabled in production and never accepts an account identifier from the browser.
-
-If the configured API port is already occupied by a process the script cannot verify, it leaves that process running. Set `API_ORIGIN` to an available local origin before starting, for example `$env:API_ORIGIN='http://127.0.0.1:8011'`. If port 3000 is occupied by an unverified process, use `-WebPort 3001`. For phone scanning on a trusted local Wi-Fi network, use `-LanHost <this-computer's-LAN-IP>` and allow the selected web port through Windows Firewall. Do not expose the development server to an untrusted network. The QR points to `PUBLIC_APP_URL`; in LAN mode the script sets it to the chosen host for the server process.
-
-The demo's sample patient, family member, reports, timeline, and contact details are fictional and **not for clinical use**. The known-fixture fallback copies fixture text into pending review candidates; it does not call an external AI provider or confirm facts automatically. ABHA/ABDM remains honestly unavailable without official sandbox access and credentials.
+The older `scripts/start-demo.ps1` and backend demo seed remain in the repository for the previous local demonstration. The current Explore Demo entry point does not use them. All sample information is fictional and is not for clinical use.
 
 ### PostgreSQL
 
@@ -109,7 +101,7 @@ npm run build
 
 For the browser journey, install the local Chromium headless shell once with `npm run playwright:install`. Use a disposable database and enable the authenticated email-link hook only in the isolated test backend. In a backend PowerShell window, set `APP_ENV=test`, `EMAIL_TEST_HOOK_ENABLED=true`, `DATABASE_URL` to a temporary SQLite file, `PUBLIC_APP_URL` to the frontend test origin, and `CORS_ORIGINS` to that same origin; then apply migrations and start Uvicorn. In another window, start Next.js and run `npm run test:e2e` from `frontend/`. The test hook keeps verification/reset links in process memory and is rejected by production settings; never enable it on a shared or production service.
 
-The automated suite covers registration/login and profile persistence, local OCR and candidate review, source-linked timeline filters/edit/delete and conflict/uncertainty states, authorized document preview/deletion, emergency QR field restrictions/revocation/expiry/renewal/access history, family document permissions, dependent archival and isolation, role-based profile access, data export and deletion, extraction fallbacks, and encrypted storage. PDFs and images are signature-checked and served only through authorized endpoints. OCR runs synchronously; there is no durable job queue. Rule extraction works offline; configured AI providers receive OCR text and are not required. Family access supports dependent profiles and existing accounts; the authority check is a user attestation, not legal verification. Dependent archival retains medical history, blocks access, and revokes active QR shares and profile grants. SQLite enables foreign keys on each connection. Documents, OCR text, and candidates use Fernet encryption when keys are configured; production requires keys, while local development may run without them. Production requires MALWARE_SCAN=clamav; uploads are streamed to ClamAV before persistence, and scanner outages reject uploads. Local development defaults to MALWARE_SCAN=off. Cloud object storage is not included; use synthetic documents and complete privacy/security review before handling real patient records.
+The automated suite covers registration/login and profile persistence, local OCR and candidate review, source-linked timeline filters/edit/delete and conflict/uncertainty states, authorized document preview/deletion, emergency QR field restrictions/revocation/expiry/renewal/access history, family document permissions, dependent archival and isolation, role-based profile access, data export and deletion, extraction fallbacks, and encrypted storage. PDFs and images are signature-checked and served only through authorized endpoints. OCR runs synchronously; there is no durable job queue. Rule extraction works offline; configured AI providers receive OCR text and are not required. Family access supports dependent profiles and existing accounts; the authority check is a user attestation, not legal verification. Dependent archival retains medical history, blocks access, and revokes active QR shares and profile grants. SQLite enables foreign keys on each connection. Documents, OCR text, and candidates use Fernet encryption when keys are configured; production requires keys, while local development may run without them. Production requires MALWARE_SCAN=clamav; uploads are streamed to ClamAV before persistence, and scanner outages reject uploads. Local development defaults to MALWARE_SCAN=off. A private Vercel Blob adapter is implemented and covered with a synthetic client test; the real Vercel store and complete Vercel backend are not yet configured or verified.
 
 The security/operations suite also covers email-provider redaction and failure handling, verification/reset token expiry and replay, password-reset session invalidation, generic forgot-password responses, unverified-user restrictions, Redis failure modes, EICAR rejection and scanner outages, encryption-key rotation, request-size limits, security headers, and structured-log redaction. `docker compose config` and container image builds require Docker Compose v2.
 
@@ -121,7 +113,7 @@ The service worker caches only a fixed static offline-card shell. The optional d
 
 Local automated verification does not establish deployment readiness. Real SMTP/Resend delivery, a live AI provider, a shared Redis service, ClamAV service behavior, PostgreSQL service operation, Docker image/Compose execution, and backup/restore rehearsal require separate operational verification. The ABDM sandbox application is pending and the connector remains disabled. Legal/privacy review, clinical validation, independent security review, and review of dependent-authority procedures require responsible human owners. No production readiness, DPDP compliance, ABDM certification, or clinical validation is claimed.
 
-For a production build that uses a non-default API origin, set `API_ORIGIN` before `npm run build`; Next.js records the rewrite target during build. Local development defaults to the FastAPI service at `http://127.0.0.1:8010`.
+For local development, Next.js routes `/api/*` to `http://127.0.0.1:8010`. The Vercel deployment uses `vercel.json` at the repository root and requires the Vercel project Root Directory to be the repository root with the Services preset. See [Vercel setup](docs/DEPLOYMENT.md#vercel-services-preview-setup). The backend uses Python 3.12 on Vercel because Vercel currently supports Python 3.12–3.15, not the synopsis's Python 3.11.
 
 ABHA/ABDM connection status is explicitly shown as externally blocked. The connector does not simulate linking and cannot perform a live workflow without official sandbox/API access, credentials, and required approvals.
 
@@ -134,6 +126,10 @@ The Phase 1 profile is patient-entered and is always labelled as patient-reporte
 - [Product specification](docs/PRODUCT_SPEC.md)
 - [Architecture](docs/ARCHITECTURE.md)
 - [Data model](docs/DATA_MODEL.md)
+- [User guide](docs/USER_GUIDE.md)
+- [Product diagrams](docs/PRODUCT_FLOWS.md)
+- [Product API catalog](docs/API_CATALOG.md)
+- [FHIR schema validation](docs/FHIR_VALIDATION.md)
 - [Security and privacy](docs/SECURITY_PRIVACY.md)
 - [Roadmap](docs/ROADMAP.md)
 - [Architecture decisions](docs/DECISIONS.md)

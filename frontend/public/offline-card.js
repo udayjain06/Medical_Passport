@@ -6,7 +6,6 @@
   const unlockPanel = document.querySelector("#unlock-panel");
   const cardPanel = document.querySelector("#card");
   const facts = document.querySelector("#facts");
-  let unlockedCard = null;
 
   function showStatus(message) {
     status.textContent = message;
@@ -52,7 +51,6 @@
 
   function renderCard(result) {
     const card = result.card;
-    unlockedCard = card;
     document.querySelector("#patient-name").textContent = card.full_name || "Patient · मरीज़";
     const synced = new Date(result.lastSyncedAt);
     document.querySelector("#last-synced").textContent = Number.isNaN(synced.valueOf())
@@ -112,7 +110,6 @@
   });
 
   document.querySelector("#lock-button").addEventListener("click", () => {
-    unlockedCard = null;
     facts.replaceChildren();
     document.querySelector("#patient-name").textContent = "";
     document.querySelector("#last-synced").textContent = "";
@@ -126,7 +123,6 @@
     if (!profileId || !window.confirm("Remove this encrypted card from this device? · इस एन्क्रिप्टेड कार्ड को डिवाइस से हटाएँ?")) return;
     try {
       await window.MedicalPassportOfflineCard.remove(profileId);
-      unlockedCard = null;
       facts.replaceChildren();
       cardPanel.hidden = true;
       unlockPanel.hidden = false;

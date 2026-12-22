@@ -1,5 +1,7 @@
 # Local demo implementation report
 
+> Historical report for the previous seeded demo. Explore Demo now opens the frontend-only `/demo` page. The checks and instructions below describe the earlier implementation. See the README for current launch steps.
+
 **Result:** The synthetic demo is implemented and verified in the existing local application. The development app is running at `http://localhost:3000`; its same-origin API proxy targets `http://127.0.0.1:8011`. Demo login: `demo@medicalpassport.local`.
 
 The demo uses the configured local SQLite database and private upload directory. It does not use a separate frontend, backend, database, or external email/AI provider. No Git push or deployment was performed.

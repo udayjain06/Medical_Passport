@@ -36,7 +36,7 @@ from app.models import (
 from app.profile_access import require_write
 from app.rate_limit import auth_rate_limiter
 from app.routers.documents import _document
-from app.structured_extraction import names_match
+from app.structured_extraction import has_lab_result, names_match
 
 router = APIRouter(prefix="/api/documents", tags=["document extraction"])
 
@@ -135,7 +135,7 @@ def process_document(
     if extraction is not None and extraction.status == "confirmed":
         raise HTTPException(
             409,
-            "This document is already confirmed. Delete its timeline entries before re-processing.",
+            "This extraction has already been confirmed and cannot be reprocessed.",
         )
     auth_rate_limiter.check(
         f"document-process:{user.id}",
@@ -159,6 +159,8 @@ def process_document(
     use_ai = payload.ai_consent and provider_configured() and not user.is_demo
     extraction.ai_consent = use_ai
     extraction.ai_consent_at = datetime.now(UTC) if use_ai else None
+    extraction.ai_provider = None
+    extraction.ai_processed_at = None
     db.commit()
     try:
         document_bytes = document_storage.read(doc.profile_id, doc.id)
@@ -178,9 +180,10 @@ def process_document(
         if use_ai:
             patient = db.get(PatientProfile, doc.profile_id)
             provider_pages = redact_for_provider(pages, patient.full_name if patient else None)
-            extraction.ai_provider = settings.medical_ai_model
-            extraction.ai_processed_at = datetime.now(UTC)
             candidates, engine = extract_candidates(provider_pages)
+            if engine == settings.medical_ai_model:
+                extraction.ai_provider = settings.medical_ai_model
+                extraction.ai_processed_at = datetime.now(UTC)
         else:
             candidates, engine = extract_candidates(pages, allow_ai=False)
         demo_simulation = False
@@ -218,6 +221,8 @@ def process_document(
         extraction.candidates = [
             {**candidate, "candidate_id": candidate.get("candidate_id") or str(uuid.uuid4())}
             for candidate in candidates
+            if candidate.get("field") != "lab_test"
+            or (isinstance(candidate.get("value"), str) and has_lab_result(candidate["value"]))
         ]
         extraction.ocr_text = "\n".join(line["text"] for page in pages for line in page["lines"])
         extraction.engine_version = engine
@@ -272,6 +277,8 @@ def update_extraction(
         status = item.get("review_status", "pending")
         if not isinstance(status, str) or status not in REVIEW_STATUSES:
             raise HTTPException(422, "Review status must be pending, accepted or rejected")
+        if item["field"] == "lab_test" and status != "rejected" and not has_lab_result(value):
+            raise HTTPException(422, "Enter a lab test name and result as 'test: result'")
         clean.append(
             {
                 **item,
@@ -304,6 +311,12 @@ def confirm_extraction(
     accepted = [c for c in candidates if c.get("review_status") == "accepted"]
     if not accepted:
         raise HTTPException(422, "Accept at least one item before confirming")
+    if any(
+        c.get("field") == "lab_test" and not has_lab_result(c.get("value", "")) for c in accepted
+    ):
+        raise HTTPException(422, "Enter a lab test name and result as 'test: result'")
+    if any(c.get("review_status", "pending") == "pending" for c in candidates):
+        raise HTTPException(409, "Review every pending item before confirming the extraction.")
     doctor = next((c["value"] for c in accepted if c["field"] == "doctor_name"), None)
     hospital = next((c["value"] for c in accepted if c["field"] == "hospital_name"), None)
     document_date = doc.document_date
@@ -400,6 +413,7 @@ def reject_extraction(
     if extraction.status in {"confirmed", "rejected"}:
         raise HTTPException(409, "This extraction is closed and can no longer be changed")
     extraction.status = "rejected"
+    extraction.candidates = [{**c, "review_status": "rejected"} for c in extraction.candidates]
     extraction.updated_at = datetime.now(UTC)
     doc.processing_status = "rejected"
     db.add(

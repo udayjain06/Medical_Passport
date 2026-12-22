@@ -133,16 +133,16 @@ test("registration, protected profile, persistence, logout, and login", async ({
   await expect(page.getByRole("heading", { name: "Welcome, Test Patient" })).toBeVisible();
 
   await page.getByRole("link", { name: "Review or edit profile" }).click();
-  await page.getByLabel("Known allergies").fill("Patient reports penicillin allergy");
-  await page.getByLabel("Blood group").selectOption("O+");
+  await page.getByLabel("Allergies (required)").fill("Patient reports penicillin allergy");
+  await page.getByLabel("Blood group (required)").selectOption("O+");
   await page.getByLabel("Contact name").fill("Emergency Contact");
   await page.getByLabel("Contact phone").fill("+91 98765 43210");
   await page.getByLabel("Relationship (optional)").fill("Sibling");
   await page.getByRole("button", { name: "Save profile" }).click();
   await expect(page.getByRole("status")).toHaveText("Profile saved.");
   await page.reload();
-  await expect(page.getByLabel("Known allergies")).toHaveValue("Patient reports penicillin allergy");
-  await expect(page.getByLabel("Blood group")).toHaveValue("O+");
+  await expect(page.getByLabel("Allergies (required)")).toHaveValue("Patient reports penicillin allergy");
+  await expect(page.getByLabel("Blood group (required)")).toHaveValue("O+");
 
   const replacementPassword = "New-safe-demo-passphrase-77";
   await page.goto("/forgot-password");
@@ -261,6 +261,9 @@ test("registration, protected profile, persistence, logout, and login", async ({
     hasText: /Diagnosis|Condition|Allergy|Medication|Procedure|Lab result|Admission date|Discharge date|Follow-up date|Unstructured text/,
   }).first();
   await timelineCandidate.getByRole("button", { name: "Accept", exact: true }).click();
+  while (await page.locator(".candidate-pending").count()) {
+    await page.locator(".candidate-pending").first().getByRole("button", { name: "Reject", exact: true }).click();
+  }
   await page.getByRole("button", { name: /Add 1 accepted/ }).click();
   await expect(page.getByRole("status").filter({ hasText: "added to your" })).toBeVisible();
   await page.getByRole("button", { name: "Close" }).click();
@@ -446,7 +449,11 @@ test("registration, protected profile, persistence, logout, and login", async ({
   const withdrawalUrl = new URL(new URL(withdrawalLink!).pathname, page.url()).toString();
 
   await page.goto("/family");
-  await page.getByLabel("Dependent full name").fill("Synthetic Dependent");
+  await page.getByLabel("Full name", { exact: true }).fill("Synthetic Dependent");
+  await page.getByLabel("Blood group (required)").selectOption("Unknown");
+  await page.getByRole("button", { name: "Not sure" }).click();
+  await page.getByLabel("Emergency contact name (required)").fill("Synthetic Contact");
+  await page.getByLabel("Emergency contact phone (required)").fill("+91 90000 00001");
   await page.getByText("I have consent or lawful authority").click();
   await page.getByRole("button", { name: "Add dependent" }).click();
   await expect(page.getByRole("status")).toContainText("Dependent profile created");
@@ -507,6 +514,31 @@ test("registration, protected profile, persistence, logout, and login", async ({
   await familyPage.goto("/timeline");
   await expect(familyPage.getByText(/This profile is read-only/)).toBeVisible();
   await expect(familyPage.getByRole("button", { name: "Add event" })).toHaveCount(0);
+
+  await page.goto("/family");
+  await page.getByLabel("Profile to share").selectOption({ label: "Test Patient" });
+  await page.getByLabel("Family member account email").fill(familyEmail);
+  await page.getByLabel("Access role").selectOption("editor");
+  await page.getByRole("button", { name: "Grant access" }).click();
+  await expect(page.getByRole("status")).toContainText("Access granted");
+  await familyPage.goto("/dashboard");
+  await familyPage.getByLabel("Switch patient profile").selectOption({ label: "Test Patient · editor" });
+  await familyPage.goto("/timeline");
+  await expect(familyPage.getByRole("button", { name: "Add event" })).toBeVisible();
+  await familyPage.getByLabel("Event title").fill("Synthetic editor event");
+  await familyPage.getByRole("button", { name: "Add event" }).click();
+  await expect(familyPage.getByRole("heading", { name: "Synthetic editor event" })).toBeVisible();
+
+  await page.goto("/family");
+  await page.getByLabel("Profile to share").selectOption({ label: "Test Patient" });
+  await page.getByLabel("Family member account email").fill(familyEmail);
+  await page.getByLabel("Access role").selectOption("caregiver");
+  await page.getByRole("button", { name: "Grant access" }).click();
+  await expect(page.getByRole("status")).toContainText("Access granted");
+  await familyPage.goto("/dashboard");
+  await familyPage.getByLabel("Switch patient profile").selectOption({ label: "Test Patient · caregiver" });
+  await familyPage.goto("/timeline");
+  await expect(familyPage.getByRole("button", { name: "Add event" })).toBeVisible();
   await familyContext.close();
 
   await page.goto("/settings/abha");

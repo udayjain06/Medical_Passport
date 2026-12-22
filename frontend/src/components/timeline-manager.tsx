@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { apiRequest } from "@/lib/api";
 import { useLanguage } from "@/lib/i18n";
 
@@ -54,12 +54,18 @@ export default function TimelineManager() {
   const [editing, setEditing] = useState<string | null>(null);
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const saveInProgress = useRef(false);
+  const loadSequence = useRef(0);
   const categoryLabel = (value: string) => language === "hi" ? ({
     Consultation: "परामर्श", Diagnosis: "निदान", Prescription: "नुस्खा", "Lab test": "लैब जाँच", Surgery: "शल्यक्रिया", Admission: "प्रवेश", Discharge: "छुट्टी", Allergy: "एलर्जी", Vaccination: "टीकाकरण", "Medical observation": "चिकित्सा अवलोकन", "Follow-up": "अनुवर्ती जाँच",
   } as Record<string, string>)[value] ?? value : value;
   const statusLabel = (value: string) => language === "hi" ? ({ patient_entered: "रोगी द्वारा दर्ज", confirmed: "पुष्टि की गई", uncertain: "अनिश्चित", conflict: "विरोधी" } as Record<string, string>)[value] ?? value : value.replaceAll("_", " ");
 
   const load = useCallback(async () => {
+    const sequence = ++loadSequence.current;
+    setLoading(true);
     const query = new URLSearchParams({ sort });
     if (search) query.set("search", search);
     if (category) query.set("category", category);
@@ -68,10 +74,12 @@ export default function TimelineManager() {
     if (dateTo) query.set("date_to", dateTo);
     if (status) query.set("verification_status", status);
     try {
-      setEvents(await apiRequest<Event[]>(`/timeline?${query}`));
-      setError("");
+      const result = await apiRequest<Event[]>(`/timeline?${query}`);
+      if (sequence === loadSequence.current) { setEvents(result); setError(""); }
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "Could not load timeline");
+      if (sequence === loadSequence.current) setError(caught instanceof Error ? caught.message : "Could not load timeline");
+    } finally {
+      if (sequence === loadSequence.current) setLoading(false);
     }
   }, [category, dateFrom, dateTo, search, sort, source, status]);
 
@@ -108,6 +116,9 @@ export default function TimelineManager() {
 
   async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (saveInProgress.current) return;
+    saveInProgress.current = true;
+    setSaving(true);
     setError(""); setSuccess("");
     const payload = {
       ...draft,
@@ -125,6 +136,9 @@ export default function TimelineManager() {
       await load();
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : "Could not save event");
+    } finally {
+      saveInProgress.current = false;
+      setSaving(false);
     }
   }
 
@@ -149,32 +163,32 @@ export default function TimelineManager() {
         <label className="field">{t("category")}<select aria-label={t("category")} value={draft.category} onChange={(event) => setDraft({ ...draft, category: event.target.value })}>{categories.map((item) => <option key={item} value={item}>{categoryLabel(item)}</option>)}</select></label>
         <label className="field">{t("eventDate")}<input type="date" value={draft.event_date} onChange={(event) => setDraft({ ...draft, event_date: event.target.value })} /></label>
         <label className="field">{t("note")}<textarea maxLength={5000} value={draft.summary} onChange={(event) => setDraft({ ...draft, summary: event.target.value })} /></label>
-        <label className="field">{t("reviewStatus")}<select aria-label={t("reviewStatus")} value={draft.verification_status} onChange={(event) => setDraft({ ...draft, verification_status: event.target.value })}><option value="patient_entered">{t("patientEntered")}</option><option value="confirmed">{t("confirmed")}</option><option value="uncertain">{t("uncertain")}</option><option value="conflict">{t("conflicting")}</option></select></label>
+        <label className="field">{t("reviewStatus")}<select aria-label={t("reviewStatus")} value={draft.verification_status} onChange={(event) => setDraft({ ...draft, verification_status: event.target.value })}><option value="patient_entered">{t("patientEntered")}</option>{editing && events.find(item => item.id === editing)?.provenance !== "patient_entered" && <option value="confirmed">{t("confirmed")}</option>}<option value="uncertain">{t("uncertain")}</option><option value="conflict">{t("conflicting")}</option></select></label>
         {draft.verification_status === "conflict" && <label className="field">Conflict group<input required maxLength={80} placeholder="For example: medication-dose-review" value={draft.conflict_group} onChange={(event) => setDraft({ ...draft, conflict_group: event.target.value })} /></label>}
         {draft.verification_status === "uncertain" && <label className="field">Why is this uncertain?<textarea required maxLength={1000} value={draft.uncertainty_note} onChange={(event) => setDraft({ ...draft, uncertainty_note: event.target.value })} /></label>}
-        <div className="form-actions"><button className="button">{editing ? t("saveChanges") : t("addEvent")}</button>{editing && <button type="button" className="button button-secondary" onClick={() => { setEditing(null); setDraft(emptyDraft); }}>{t("cancelEdit")}</button>}</div>
+        <div className="form-actions"><button className="button" disabled={saving}>{saving ? t("working") : editing ? t("saveChanges") : t("addEvent")}</button>{editing && <button type="button" className="button button-secondary" disabled={saving} onClick={() => { setEditing(null); setDraft(emptyDraft); }}>{t("cancelEdit")}</button>}</div>
       </form>
   </section> : <p className="verification-note">{language === "hi" ? "यह प्रोफ़ाइल आपके खाते के लिए केवल-पठन है। आप इसकी समयरेखा देख सकते हैं।" : "This profile is read-only for your account. You can review its timeline entries."}</p>}
     <section className="panel" aria-label="Timeline filters">
       <h2>{t("findEvents")}</h2>
       <div className="timeline-tools">
-        <input aria-label={t("timelineTitle")} placeholder={t("searchTimeline")} value={search} onChange={(event) => setSearch(event.target.value)} />
+        <input aria-label={t("searchTimeline")} placeholder={t("searchTimeline")} value={search} onChange={(event) => setSearch(event.target.value)} />
         <select aria-label={t("category")} value={category} onChange={(event) => setCategory(event.target.value)}><option value="">{t("allCategories")}</option>{categories.map((item) => <option key={item} value={item}>{categoryLabel(item)}</option>)}</select>
         <select aria-label={t("allSources")} value={source} onChange={(event) => setSource(event.target.value)}><option value="">{t("allSources")}</option>{documents.map((document) => <option key={document.id} value={document.id}>{document.original_filename}</option>)}</select>
         <label>{t("from")}<input aria-label={t("from")} type="date" value={dateFrom} onChange={(event) => setDateFrom(event.target.value)} /></label>
         <label>{t("through")}<input aria-label={t("through")} type="date" value={dateTo} onChange={(event) => setDateTo(event.target.value)} /></label>
         <select aria-label={t("reviewStatus")} value={status} onChange={(event) => setStatus(event.target.value)}><option value="">{t("allReviewStates")}</option><option value="patient_entered">{t("patientEntered")}</option><option value="confirmed">{t("confirmed")}</option><option value="uncertain">{t("uncertain")}</option><option value="conflict">{t("conflict")}</option></select>
-        <select aria-label={t("timelineTitle")} value={sort} onChange={(event) => setSort(event.target.value)}><option value="newest">{t("newest")}</option><option value="oldest">{t("oldest")}</option></select>
+        <select aria-label={language === "hi" ? "समयरेखा क्रम" : "Sort timeline"} value={sort} onChange={(event) => setSort(event.target.value)}><option value="newest">{t("newest")}</option><option value="oldest">{t("oldest")}</option></select>
       </div>
     </section>
     {error && <p className="form-error" role="alert">{error}<button className="button button-secondary button-small" onClick={() => void load()}>Retry</button></p>}
     {success && <p className="form-success" role="status">{success}</p>}
-    {events.length === 0 ? <div className="empty-state"><strong>{t("noTimelineMatches")}</strong><p>{t("confirmReviewed")}</p></div> : <div className="timeline-list">{events.map((item) => <article className="timeline-item" key={item.id}>
+    {loading ? <p role="status" className="loading">{language === "hi" ? "समयरेखा लोड हो रही है…" : "Loading timeline…"}</p> : events.length === 0 ? <div className="empty-state"><strong>{t("noTimelineMatches")}</strong><p>{t("confirmReviewed")}</p></div> : <div className="timeline-list">{events.map((item) => <article className="timeline-item" key={item.id}>
       <time>{item.event_date || (language === "hi" ? "तारीख दर्ज नहीं" : "Date not recorded")}</time><div><h2>{item.title}</h2><p>{item.summary}</p><span className="status-pill">{statusLabel(item.verification_status)}</span>
         {item.uncertainty_note && <p>Uncertainty: {item.uncertainty_note}</p>}{item.conflict_group && <p>Conflict group: {item.conflict_group}</p>}
         {item.source_document_id && <p><Link href={`/documents?document=${item.source_document_id}`}>Open source document{item.source_page ? ` · page ${item.source_page}` : ""}</Link></p>}
         {!item.source_document_id && item.source_document_filename && <p>Source retained after document removal: {item.source_document_filename}{item.source_document_checksum ? ` · SHA-256 ${item.source_document_checksum}` : ""}</p>}
-        {item.source_extraction_id && <p>Extraction run {item.source_extraction_id}; candidate {item.source_candidate_id}</p>}
+        {item.source_extraction_id && <details><summary>{language === "hi" ? "स्रोत विवरण" : "Source identifiers"}</summary><p>Extraction run {item.source_extraction_id} · candidate {item.source_candidate_id}</p></details>}
         {item.can_edit && <div className="form-actions"><button className="button button-secondary button-small" onClick={() => beginEdit(item)}>{t("edit")}</button><button className="button button-secondary button-small" onClick={() => void remove(item)}>{t("delete")}</button></div>}
       </div></article>)}</div>}
   </main>;

@@ -337,6 +337,9 @@ a.button:active,button.button:active{transform:scale(.97)}
 }
 
 .demo-workspace .card-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
+  gap: 16px;
   margin: 0;
 }
 

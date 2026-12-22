@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { apiRequest, ApiError } from "@/lib/api";
 import { useLanguage } from "@/lib/i18n";
 
@@ -11,6 +11,7 @@ type Candidate = {
   value: string;
   source_page?: number;
   original_value?: string;
+  normalized_value?: string | null;
   confidence: number;
   review_status: "pending" | "accepted" | "rejected" | "confirmed" | "duplicate_skipped";
 };
@@ -59,9 +60,10 @@ type Props = {
   canEdit: boolean;
   processingStatus: string;
   onChanged: () => void;
+  onDirtyChange: (dirty: boolean) => void;
 };
 
-export function ExtractionReview({ documentId, canEdit, processingStatus, onChanged }: Props) {
+export function ExtractionReview({ documentId, canEdit, processingStatus, onChanged, onDirtyChange }: Props) {
   const { language, t } = useLanguage();
   const [extraction, setExtraction] = useState<Extraction | null>(null);
   const [initialLoading, setInitialLoading] = useState(true);
@@ -69,6 +71,8 @@ export function ExtractionReview({ documentId, canEdit, processingStatus, onChan
   const [aiConsent, setAiConsent] = useState({ documentId, checked: false });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [message, setMessage] = useState("");
+  const running = useRef(false);
 
   useEffect(() => {
     let active = true;
@@ -98,18 +102,23 @@ export function ExtractionReview({ documentId, canEdit, processingStatus, onChan
   }, [documentId]);
 
   async function run<T>(task: () => Promise<T>, fallback: string) {
+    if (running.current) return;
+    running.current = true;
     setBusy(true);
     setError("");
+    setMessage("");
     try {
       return await task();
     } catch (caught) {
       setError(caught instanceof ApiError ? caught.message : fallback);
     } finally {
+      running.current = false;
       setBusy(false);
     }
   }
 
   async function process() {
+    if (extraction && !window.confirm(language === "hi" ? "निष्कर्षण फिर चलाने से मौजूदा मसौदा बदल जाएगा। जारी रखें?" : "Reprocess this document? This replaces the current review draft.")) return;
     const result = await run(
       () => apiRequest<Extraction>(`/documents/${documentId}/process`, {
         method: "POST",
@@ -119,12 +128,15 @@ export function ExtractionReview({ documentId, canEdit, processingStatus, onChan
     );
     if (result) {
       setExtraction(result);
+      onDirtyChange(false);
       setAiConsent({ documentId, checked: false });
       onChanged();
     }
   }
 
   function update(index: number, patch: Partial<Candidate>) {
+    onDirtyChange(true);
+    setMessage("");
     setExtraction((current) =>
       current
         ? { ...current, candidates: current.candidates.map((c, i) => (i === index ? { ...c, ...patch } : c)) }
@@ -133,6 +145,8 @@ export function ExtractionReview({ documentId, canEdit, processingStatus, onChan
   }
 
   function acceptConfident() {
+    onDirtyChange(true);
+    setMessage("");
     setExtraction((current) =>
       current
         ? {
@@ -147,6 +161,18 @@ export function ExtractionReview({ documentId, canEdit, processingStatus, onChan
     );
   }
 
+  async function saveDraft() {
+    if (!extraction) return;
+    const result = await run(() => apiRequest<Extraction>(`/documents/${documentId}/extraction`, {
+      method: "PUT", body: JSON.stringify({ candidates: extraction.candidates }),
+    }), "Could not save the draft. Retry.");
+    if (result) {
+      setExtraction(result);
+      onDirtyChange(false);
+      setMessage(language === "hi" ? "मसौदा सहेजा गया।" : "Draft saved.");
+    }
+  }
+
   async function confirm() {
     if (!extraction) return;
     const result = await run(async () => {
@@ -158,23 +184,27 @@ export function ExtractionReview({ documentId, canEdit, processingStatus, onChan
     }, "Could not confirm. Retry.");
     if (result) {
       setExtraction(result);
+      onDirtyChange(false);
       onChanged();
     }
   }
 
   async function reject() {
+    if (!window.confirm(language === "hi" ? "सभी सुझाव हटाएँ?" : "Discard all suggestions for this extraction?")) return;
     const result = await run(
       () => apiRequest<Extraction>(`/documents/${documentId}/extraction/reject`, { method: "POST" }),
       "Could not reject.",
     );
     if (result) {
       setExtraction(result);
+      onDirtyChange(false);
       onChanged();
     }
   }
 
   const open = extraction?.status === "needs_review";
   const accepted = extraction?.candidates.filter((c) => c.review_status === "accepted" && TIMELINE_FIELDS.has(c.field)).length ?? 0;
+  const pending = extraction?.candidates.filter((c) => c.review_status === "pending").length ?? 0;
   const details = extraction?.candidates.map((c, i) => ({ c, i })).filter(({ c }) => DETAIL_FIELDS.has(c.field)) ?? [];
   const facts = extraction?.candidates.map((c, i) => ({ c, i })).filter(({ c }) => !DETAIL_FIELDS.has(c.field)) ?? [];
 
@@ -200,10 +230,10 @@ export function ExtractionReview({ documentId, canEdit, processingStatus, onChan
       </div>
       <textarea
         aria-label={`${fieldLabel(c.field)} ${language === "hi" ? "का पाठ" : "text"}`}
-        disabled={!canEdit || !open}
+        disabled={!canEdit || !open || busy}
         value={c.value}
         rows={2}
-        onChange={(e) => update(i, { value: e.target.value })}
+        onChange={(e) => update(i, { value: e.target.value, normalized_value: null })}
       />
       {c.confidence < LOW_CONFIDENCE && open && (
         <p className="field-hint">{t("lowConfidence")}</p>
@@ -214,6 +244,7 @@ export function ExtractionReview({ documentId, canEdit, processingStatus, onChan
             type="button"
             className={c.review_status === "accepted" ? "button button-small" : "button button-small button-secondary"}
             aria-pressed={c.review_status === "accepted"}
+            disabled={busy}
             onClick={() => update(i, { review_status: c.review_status === "accepted" ? "pending" : "accepted" })}
           >
             {c.review_status === "accepted" ? t("accepted") : t("accept")}
@@ -222,6 +253,7 @@ export function ExtractionReview({ documentId, canEdit, processingStatus, onChan
             type="button"
             className={c.review_status === "rejected" ? "button button-small button-danger" : "button button-small button-secondary"}
             aria-pressed={c.review_status === "rejected"}
+            disabled={busy}
             onClick={() => update(i, { review_status: c.review_status === "rejected" ? "pending" : "rejected" })}
           >
             {c.review_status === "rejected" ? t("rejected") : t("reject")}
@@ -257,6 +289,7 @@ export function ExtractionReview({ documentId, canEdit, processingStatus, onChan
         </button>
       )}
       {error && <p className="form-error" role="alert">{error}</p>}
+      {message && <p className="form-success" role="status">{message}</p>}
       {extraction?.demo_simulation && <p className="demo-extraction-note" role="status">{language === "hi" ? "डेमो निष्कर्षण सिमुलेशन — यह ज्ञात काल्पनिक दस्तावेज़ की स्थानीय नियम-आधारित प्रतिलिपि है; बाहरी AI का उपयोग नहीं हुआ।" : "DEMO EXTRACTION SIMULATION — deterministic local rules for a known synthetic document; no external AI was used."}</p>}
       {extraction?.warnings?.map((w) => (
         <p className="form-error" role="alert" key={w}>{w}</p>
@@ -284,11 +317,12 @@ export function ExtractionReview({ documentId, canEdit, processingStatus, onChan
             </details>
           )}
           {canEdit && open && (
-            <div className="review-actions">
-              <button className="button button-secondary" type="button" onClick={acceptConfident}>{t("acceptConfident")}</button>
-              <button className="button" disabled={busy || accepted === 0} onClick={() => void confirm()}>{language === "hi" ? `स्वीकृत ${accepted} तथ्य समयरेखा में जोड़ें` : `Add ${accepted} accepted to timeline`}</button>
+            <><p className="field-hint">{pending > 0 ? (language === "hi" ? `${pending} सुझावों की समीक्षा बाकी है।` : `${pending} items still need review before confirmation.`) : null}</p><div className="review-actions">
+              <button className="button button-secondary" type="button" disabled={busy} onClick={acceptConfident}>{t("acceptConfident")}</button>
+              <button className="button button-secondary" type="button" disabled={busy} onClick={() => void saveDraft()}>{language === "hi" ? "मसौदा सहेजें" : "Save draft"}</button>
+              <button className="button" disabled={busy || accepted === 0 || pending > 0} onClick={() => void confirm()}>{language === "hi" ? `स्वीकृत ${accepted} तथ्य समयरेखा में जोड़ें` : `Add ${accepted} accepted to timeline`}</button>
               <button className="button button-secondary" disabled={busy} onClick={() => void reject()}>{t("discardSuggestions")}</button>
-            </div>
+            </div></>
           )}
         </>
       )}

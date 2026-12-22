@@ -2,6 +2,12 @@
 
 ## Current system
 
+### Verification boundary (21 December 2026)
+
+The latest local Chromium run used synthetic accounts, Python 3.11.18, and an isolated SQLite database. Five Playwright tests passed. Ruff, frontend lint, typecheck, and the local production build passed. After updating older synthetic fixtures, the latest full backend pytest run reported **135 passed, 1 skipped, 1 warning**. The optional FHIR R4 schema test skipped because `FHIR_R4_SCHEMA` was unset. Docker/PostgreSQL, live SMTP/Resend, Redis, ClamAV, and an external AI provider were not exercised. See `FINAL_PROJECT_REPORT.md` and `UNTESTED_AND_SYNOPSIS_GAPS.md` for details.
+
+Caregiver and editor currently share the same write permission in `backend/app/profile_access.py`; only viewer is read-only. The frontend Explore Demo is a separate, non-persistent simulation and does not exercise backend APIs.
+
 ```text
 Browser
   └─ Next.js App Router (React, TypeScript, Tailwind)
@@ -15,15 +21,19 @@ Browser
 
 The frontend does not hold session tokens in JavaScript. FastAPI validates every protected request and resolves the active patient profile through account ownership or an explicit access grant. Document visibility is profile-scoped, while write operations additionally check role permissions. Archived profiles cannot be selected. Alembic owns schema changes; the application does not create production tables at startup. `/api/health/live` reports process health and `/api/health/ready` checks database connectivity.
 
+Vercel uses the repository-root `vercel.json` to deploy the frontend and FastAPI backend as services in one project. `/api/*`, `/healthz`, and `/readyz` route to FastAPI. The service binding provides `BACKEND_URL` for server-side frontend checks. Vercel Preview and Production default to production validation and require PostgreSQL, Redis, ClamAV, real email delivery, Fernet keys, and a connected private Blob store before the API can start. This wiring is checked locally; it is not yet configured or live-verified in the Vercel dashboard.
+
+Profile saves and dependent creation require a blood group, an allergy answer, and at least one emergency contact. The profile form and dashboard use the same completion rule. Existing incomplete profiles remain readable. FHIR exports use collection Bundles without `total` under R4 bdl-1.
+
+After a dependent is created, the family page signals the profile switcher to reload the available profile list. The selected profile stays in session storage and the current route reloads after a selection so profile-scoped data is fetched again.
+
 ## Local synthetic demo
 
-The demo shares the existing Next.js app, FastAPI API, SQLAlchemy models, database, private document storage, and authorization checks. Alembic revision `c4518d2a73f0` adds `users.is_demo`; only the reserved, verified `demo@medicalpassport.local` row can use `POST /api/auth/demo-login`. The endpoint is rate-limited, still uses the HttpOnly session cookie, remains behind the same Origin middleware, and returns unavailable in production. `DEMO_MODE` defaults to false and production settings reject it when true.
+Explore Demo opens `/demo`. Its fictional profiles, document previews, review choices, and card presentation are held in React state. The page makes no backend calls and resets on reload.
 
-`backend/app/demo_seed.py` is idempotent and refuses to run outside development with demo mode enabled. It creates only missing rows owned by the reserved demo account; it does not reset or replace manually edited demo content or records belonging to other users. Its five deterministic PDFs are written through the normal private-storage adapter and include the synthetic/not-for-clinical-use notice. It seeds a dependent, consent/audit entries, a source-linked confirmed diagnosis, pending extraction suggestions, and a consented emergency share. The QR token is hashed in storage; the seed command does not print or persist the raw token. Create a fresh share from the Emergency page to display a new QR.
+The previous seeded demonstration remains in the repository for historical local use. The current entry point does not depend on its seed or startup script. See the README for the current launch steps.
 
-For demo-owned known fixture bytes only, `POST /api/documents/{id}/process` can use deterministic fixture text if local OCR fails or yields no candidates. The result is labelled `DEMO EXTRACTION SIMULATION`, remains pending, and still requires patient review. Demo accounts are forced to offline rules even when unrelated AI provider settings exist. Other users use the normal OCR/provider behavior. The public emergency summary includes the synthetic-data banner only for a demo-owned share and continues to return only the share's selected fields.
-
-`scripts/start-demo.ps1` verifies the existing development configuration and dependencies, applies migrations, runs the non-destructive seed, and safely reuses or starts the configured services. It does not reset data or stop an unverified listener. See the README for the PowerShell command and the LAN-scan option.
+PDF processing reads embedded text with pypdfium2 on each page and uses local OCR for pages with little text. Extracted candidates can be saved as a draft. Confirmation requires every candidate to be reviewed and adds accepted medical facts to the timeline. Lab results require an explicit value after the test name. Name comparisons flag differing middle initials for patient review.
 
 ## Backend layout
 
@@ -34,7 +44,7 @@ For demo-owned known fixture bytes only, `POST /api/documents/{id}/process` can 
 - `backend/app/crypto_storage.py`, `encrypted_types.py`, and `rotate_keys.py`: versioned Fernet storage and managed key rotation for document bytes, OCR text, and extraction candidates.
 - `backend/app/models.py`: UUID-backed account, patient profile, emergency contact, and audit entities.
 - `backend/app/routers/`: health, auth, and profile APIs.
-- `backend/app/document_storage.py`: private filesystem adapter with profile-scoped directories, generated storage names, and optional Fernet encryption at rest; legacy plaintext blobs remain readable.
+- `backend/app/document_storage.py`: profile-scoped filesystem storage for local use and private Vercel Blob storage for Vercel; both support Fernet encryption at rest and retain legacy plaintext read support.
 - `backend/app/routers/documents.py`: authenticated upload, list/search/filter, details, content retrieval, metadata updates and deletion.
 - `backend/app/extraction.py`, `structured_extraction.py`, and `medical_ai.py`: local OCR plus deterministic rule extraction; an optional compatible AI provider is called only after per-document consent and receives name/number-redacted OCR. Provider outages fall back to rules. Suggestions require item-by-item patient review.
 - `backend/app/profile_access.py`: server-side profile selection and owner/caregiver/editor/viewer authorization.
